@@ -245,7 +245,9 @@ const OUTLOOK_REFRESH_MS = 900000;
 /* Radar snippets */
 const RADAR_SITES  = 'https://api.weather.gov/radar/stations';
 const NOAA_RADAR   = 'https://opengeo.ncep.noaa.gov/geoserver';        // per-site reflectivity, airport-radar velocity, national mosaic
-const IEM_TILES    = 'https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0';  // NEXRAD single-site velocity
+const IEM_TILES    = 'https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0';  // NEXRAD single-site tiles (N0S velocity, N0B reflectivity)
+const IEM_CURRENT  = 'https://mesonet.agron.iastate.edu/json/ridge_current.py?product=';  // latest scan time per site
+// N0U (the old base velocity) stopped in 2023; N0S storm-relative velocity and N0B super-res reflectivity are live
 const COUNTY_LINES = 'https://cdn.jsdelivr.net/npm/us-atlas@3/counties-10m.json'; // unprojected county outlines for the snippet
 const RADAR_EVENTS = /^(Tornado Warning|Tornado Emergency|Severe Thunderstorm Warning|Flash Flood Warning|Flash Flood Emergency|Extreme Wind Warning)$/;
 const SPC_CATS = [   // lowest to highest, SPC's standard colours
@@ -687,7 +689,7 @@ function km(lat1, lon1, lat2, lon2){
   return 12742 * Math.asin(Math.sqrt(a));
 }
 // "2026-12-07T21:44:00-00:00...storm...239DEG...31KT...32.36,-93.65"
-function stormMotion(p){
+function stormTrack(p){
   const t = ((p.parameters || {}).eventMotionDescription || [])[0];
   if (!t) return null;
   const m = /\.\.\.(\d+)DEG\.\.\.(\d+)KT\.\.\.(.+)$/.exec(t);
@@ -732,7 +734,7 @@ function watchability(p, cls, geom, mkts, fips){
   // People
   let inside = 0, path = 0, biggest = null;
   const seen = new Set();
-  const motion = stormMotion(p);
+  const motion = stormTrack(p);
   if (geom && townGrid){
     const ring = (geom.type === 'Polygon' ? geom.coordinates[0] : geom.coordinates[0][0]);
     const lat0 = ring.reduce((s, c) => s + c[1], 0) / ring.length, lon0 = ring.reduce((s, c) => s + c[0], 0) / ring.length;
@@ -1025,6 +1027,18 @@ async function loadRadarSites(){
     })).filter(x => x.id && Array.isArray(x.lonlat));
   } catch(e){ /* snippets fall back to the national mosaic */ }
 }
+const scanTimes = {};   // product -> Map(site -> Date of latest scan)
+async function loadScanTimes(prod){
+  const have = scanTimes[prod];
+  if (have && Date.now() - have.at < 120000) return have.map;
+  try {
+    const r = await fetch(IEM_CURRENT + prod, {cache:'no-store'});
+    const j = await r.json();
+    const map = new Map((j.meta || []).map(x => [x.site, new Date(x.valid)]));
+    scanTimes[prod] = {at: Date.now(), map};
+    return map;
+  } catch(e){ return null; }
+}
 async function loadCountyOutlines(){
   if (countyOutlines) return countyOutlines;
   try {
@@ -1057,21 +1071,29 @@ const R_EARTH = 6378137, HALF = Math.PI * R_EARTH;
 const merc = ([lon, lat]) => [R_EARTH * lon * Math.PI / 180, R_EARTH * Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360))];
 const unmerc = ([x, y]) => [x / R_EARTH * 180 / Math.PI, (2 * Math.atan(Math.exp(y / R_EARTH)) - Math.PI / 2) * 180 / Math.PI];
 
-function radarSources(entry, centre, bbox, W, H, tick){
+function radarSources(entry, centre, bbox, W, H, tick, scans){
   const wms = (ws, layer) => `${NOAA_RADAR}/${ws}/${layer}/ows?service=WMS&version=1.1.1&request=GetMap&layers=${layer}&styles=&format=image/png&transparent=true&srs=EPSG:3857&bbox=${bbox.join(',')}&width=${W*2}&height=${H*2}&t=${tick}`;
   const nexrad = nearestSite(centre, 'NEXRAD', 230);
+  const id3 = nexrad && nexrad.id.slice(1);
+  // Skip a site whose latest scan is over 20 minutes old (radar down for maintenance, or a dead product)
+  const fresh = (prod) => { const m = scans[prod]; if (!m) return {ok:true}; const t = m.get(id3); return {ok: !!t && Date.now() - t < 20 * 60000, t}; };
   const out = [];
-  if (/^Tornado/.test(entry.cls.event)){
+  if (/^Tornado|Severe Thunderstorm/.test(entry.cls.event)){
     const tdwr = nearestSite(centre, 'TDWR', 90);
     if (tdwr) out.push({kind:'wms', url: wms(tdwr.id.toLowerCase(), tdwr.id.toLowerCase() + '_bvel'), label:`Base velocity, ${tdwr.id} airport radar`, site: tdwr, vel:true});
-    if (nexrad) out.push({kind:'tiles', template: `${IEM_TILES}/ridge::${nexrad.id.slice(1)}-N0U-0/{z}/{x}/{y}.png?t=${tick}`, label:`Base velocity, ${nexrad.id} (via Iowa Mesonet)`, site: nexrad, vel:true});
+    const f = fresh('N0S');
+    if (nexrad && f.ok) out.push({kind:'tiles', template: `${IEM_TILES}/ridge::${id3}-N0S-0/{z}/{x}/{y}.png?t=${tick}`, label:`Storm-relative velocity, ${nexrad.id} (Iowa Mesonet)`, site: nexrad, vel:true, scan: f.t});
   }
-  if (nexrad) out.push({kind:'wms', url: wms(nexrad.id.toLowerCase(), nexrad.id.toLowerCase() + '_sr_bref'), label:`Base reflectivity, ${nexrad.id}`, site: nexrad});
+  if (nexrad){
+    out.push({kind:'wms', url: wms(nexrad.id.toLowerCase(), nexrad.id.toLowerCase() + '_sr_bref'), label:`Base reflectivity, ${nexrad.id}`, site: nexrad});
+    const f = fresh('N0B');
+    if (f.ok) out.push({kind:'tiles', template: `${IEM_TILES}/ridge::${id3}-N0B-0/{z}/{x}/{y}.png?t=${tick}`, label:`Base reflectivity, ${nexrad.id} (Iowa Mesonet)`, site: nexrad, scan: f.t});
+  }
   out.push({kind:'wms', url: wms('conus', 'conus_bref_qcd'), label:'Reflectivity, national mosaic', site: nexrad});
   return out;
 }
 
-function drawRadar(box, entry){
+function drawRadar(box, entry, scans){
   const W = 340, H = 210, tick = Math.floor(Date.now() / 120000);
   const geom = entry.geom;
   const rings = geom.type === 'Polygon' ? [geom.coordinates[0]] : geom.coordinates.map(pl => pl[0]);
@@ -1083,7 +1105,7 @@ function drawRadar(box, entry){
   const bbox = [cx - sx/2, cy - sy/2, cx + sx/2, cy + sy/2];
   const px = ll => { const [x, y] = merc(ll); return [(x - bbox[0]) / sx * W, (bbox[3] - y) / sy * H]; };
   const centre = unmerc([cx, cy]);
-  const sources = radarSources(entry, centre, bbox, W, H, tick);
+  const sources = radarSources(entry, centre, bbox, W, H, tick, scans);
   const cap = box.nextElementSibling;
   const pct = (v, of) => (v / of * 100) + '%';
 
@@ -1099,7 +1121,8 @@ function drawRadar(box, entry){
     }
     const done = () => {
       const site = src.site;
-      cap.innerHTML = `<span>${esc(src.label)}${site ? `, ${Math.round(site.km)} km away` : ''}, latest scan</span>` +
+      const age = src.scan ? Math.max(0, Math.round((Date.now() - src.scan) / 60000)) : null;
+      cap.innerHTML = `<span>${esc(src.label)}${site ? `, ${Math.round(site.km)} km away` : ''}, ${age == null ? 'latest scan' : age < 1 ? 'scanned just now' : `scanned ${age} min ago`}</span>` +
         (site ? `<a href="https://radar.weather.gov/station/${esc(site.id.toLowerCase())}/standard" target="_blank" rel="noopener">Full radar loop</a>` : '');
     };
     if (src.kind === 'wms'){
@@ -1162,10 +1185,10 @@ function drawRadar(box, entry){
 
 function fillRadars(list){
   const boxes = [...document.querySelectorAll('#pbody .radar[data-i]')];
-  radarSitesReady.then(() => boxes.forEach(box => {
+  Promise.all([radarSitesReady, loadScanTimes('N0S'), loadScanTimes('N0B')]).then(([, n0s, n0b]) => boxes.forEach(box => {
     if (!box.isConnected) return;       // the panel was redrawn in the meantime
     const entry = list[+box.dataset.i];
-    if (entry && entry.geom) drawRadar(box, entry);
+    if (entry && entry.geom) drawRadar(box, entry, {N0S: n0s, N0B: n0b});
   }));
 }
 
