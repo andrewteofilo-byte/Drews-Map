@@ -108,6 +108,7 @@ aside h2{font:600 17px/1.2 var(--cond);margin:14px 16px 8px;color:var(--muted)}
 .poly.det-indicated{stroke-dasharray:4 3}
 .poly.det-confirmed{stroke-width:2.2}
 .poly.det-observed{stroke:#ffd400 !important;stroke-width:2.8}
+.tag.ending{background:#3d5577;color:#e9eff7}
 .tag.det-indicated{background:#8a96a8}
 .tag.det-confirmed{background:#ff9f1a}
 .tag.det-observed{background:#ffd400}
@@ -354,7 +355,7 @@ function classify(p){
   const tags = [];
   let detect = null;   // tornado warnings: 'indicated' (rotation on radar), 'confirmed' (debris on radar), 'observed' (eyes on it)
   if (event === 'Tornado Warning'){
-    if (/CATASTROPHIC/i.test(val('tornadoDamageThreat'))) event = 'Tornado Emergency';
+    if (/CATASTROPHIC/i.test(val('tornadoDamageThreat')) || /TORNADO EMERGENCY/i.test(p.headline || '')) event = 'Tornado Emergency';
     else if (/CONSIDERABLE/i.test(val('tornadoDamageThreat'))) tags.push('PDS');
     const src = (/SOURCE\.\.\.([^\n]*?)(?:\.|\n|$)/i.exec(p.description || '') || [])[1] || '';
     if (/chaser|spotter|law enforcement|emergency management|public|broadcast media|trained/i.test(src)) detect = 'observed';
@@ -373,6 +374,9 @@ function classify(p){
     if (/CATASTROPHIC/i.test(val('flashFloodDamageThreat'))) event = 'Flash Flood Emergency';
     else if (/CONSIDERABLE/i.test(val('flashFloodDamageThreat'))) tags.push('Considerable');
   }
+  if (/^(Tornado|Severe Thunderstorm) Watch$/.test(event) && /PARTICULARLY DANGEROUS SITUATION/i.test((p.description || '') + (p.headline || ''))) tags.push('PDS');
+  // An update saying the warning will be allowed to expire, or the storm has weakened or moved out
+  if (/Warning|Emergency/.test(event) && p.messageType === 'Update' && /allowed to expire|has weakened|no longer (poses|pose|appears)|moved out of the warned area/i.test(p.description || '')) tags.push('Ending');
   const level = /(Warning|Emergency|Evacuation Immediate)$/.test(event) ? 'warning' : /Watch$/.test(event) ? 'watch' : 'other';
   const info = {...hazardInfo(event)};
   // Damage-threat tiers get their own colours and sort just above their plain version
@@ -834,7 +838,9 @@ function watchability(p, cls, geom, mkts, fips){
   // Time left
   const left = Math.max(0, (new Date(p.ends || p.expires) - Date.now()) / 60000);
   const time = Math.round(Math.min(geom ? 15 : 5, left / 3));   // county-wide, all-day events aren't as urgent
-  return {score: threat + people + market + time, threat, people, market, time, why, inside, path: Math.round(path), biggest, next, motion, left};
+  const ending = cls.tags.includes('Ending') ? 15 : 0;
+  if (ending) why.push('Ending');
+  return {score: Math.max(0, threat + people + market + time - ending), threat, people, market, time, why, inside, path: Math.round(path), biggest, next, motion, left};
 }
 function badges(p){
   const out = [];
@@ -894,6 +900,7 @@ async function loadAlerts(){
   for (const f of data.features){
     const p = f.properties;
     if (p.messageType === 'Cancel' || replaced.has(p['@id']) || replaced.has(p.id)) continue;
+    if (Date.parse(p.ends || p.expires) < Date.now()) continue;   // the feed can lag a few minutes behind expiry
     const same = (p.geocode && p.geocode.SAME) || [];
     const hit = new Map();
     for (const s of same){
@@ -927,7 +934,7 @@ async function loadAlerts(){
   scoreTornadoes(data.features, replaced);
 
   $('updated').textContent = 'updated ' + sydFmt.format(new Date());
-  $('foot').textContent = `Alerts from the National Weather Service (api.weather.gov), refreshed every 2 minutes. ${used} ${used === 1 ? 'alert' : 'alerts'} placed` +
+  $('foot').textContent = `Alerts from the National Weather Service (api.weather.gov), refreshed every minute during tornado warnings, otherwise every 2 minutes. ${used} ${used === 1 ? 'alert' : 'alerts'} placed` +
     (unmatched ? `, ${unmatched} without a matching county (mostly marine and offshore zones).` : '.');
   paint();
 }
@@ -937,6 +944,7 @@ function scoreTornadoes(features, replaced){
   for (const f of features){
     const p = f.properties;
     if (p.messageType === 'Cancel' || replaced.has(p['@id']) || replaced.has(p.id)) continue;
+    if (Date.parse(p.ends || p.expires) < Date.now()) continue;   // the feed can lag a few minutes behind expiry
     const cls = classify(p);
     if (!(cls.event in WATCH_EVENTS)) continue;
     const mkts = alertMarkets.get(p.id);
@@ -1332,7 +1340,7 @@ function renderPanel(id){
     const also = others.length && mode !== 'counties'
       ? `<p class="also">Also covers ${others.map(x => `<button type="button" class="mlink" data-market="${esc(x)}">${esc(displayName(markets.get(x)?.name || x))}</button>`).join(', ')}</p>` : '';
     return `<div class="warn" style="border-color:${cls.color}">
-      <div class="ev">${esc(cls.event)}${badges(p).map(b => `<span class="badge${b === 'Upgraded' ? ' up' : ''}">${b}</span>`).join('')}${cls.tags.map(t => `<span class="tag${/^(Radar indicated|Radar confirmed|Observed)$/.test(t) && cls.detect ? ' det-' + cls.detect : ''}">${esc(t)}</span>`).join('')}${picked && fips.includes(picked) ? `<span class="here">${esc(pickedName)}</span>` : ''}</div>
+      <div class="ev">${esc(cls.event)}${badges(p).map(b => `<span class="badge${b === 'Upgraded' ? ' up' : ''}">${b}</span>`).join('')}${cls.tags.map(t => `<span class="tag${t === 'Ending' ? ' ending' : /^(Radar indicated|Radar confirmed|Observed)$/.test(t) && cls.detect ? ' det-' + cls.detect : ''}">${esc(t)}</span>`).join('')}${picked && fips.includes(picked) ? `<span class="here">${esc(pickedName)}</span>` : ''}</div>
       <p class="when">Until ${esc(marketTime(end, m.tz))}, ${esc(sydDayFmt.format(new Date(end)))} Sydney</p>
       <p class="issued">Issued ${esc(marketTime(p.sent, m.tz))}, ${esc(ago(p.sent))}</p>
       ${wline}
@@ -1457,7 +1465,11 @@ $('zreset').addEventListener('click', () => svg.transition().call(zoom.transform
   drawBase();
   const townsReady = loadTowns();
   await loadAlerts();
-  setInterval(loadAlerts, REFRESH_MS);
+  // Every minute while a tornado, emergency or destructive storm is active; every two minutes otherwise
+  (function tick(){
+    const busy = [...alertsByMarket.values()].some(l => l.some(a => /^Tornado (Warning|Emergency)|Emergency$/.test(a.cls.event) || a.cls.tags.includes('Destructive')));
+    setTimeout(async () => { await loadAlerts(); tick(); }, busy ? 60000 : REFRESH_MS);
+  })();
   townsReady.then(() => loadAlerts());
   refreshOutlook();
   radarSitesReady = loadRadarSites();
