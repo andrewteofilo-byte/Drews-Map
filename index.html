@@ -730,6 +730,29 @@ function tornadoThreat(p, cls, txt, why){
   if (motion && sunUp(motion.lat, motion.lon)){ t += 3; why.push('Daylight'); }
   return Math.min(40, Math.max(0, t));
 }
+/* Severe thunderstorm threat, out of 34 (so a confirmed tornado can always top it), read the same way: damage tier, how the wind or hail
+   was confirmed (radar < spotters, police, a measured gust), the wind and hail sizes,
+   a tornado-possible tag, how long the line has been going, and daylight for shelf-cloud shots. */
+function stormThreat(p, cls, txt, why){
+  const params = p.parameters || {};
+  const src = (/SOURCE\.\.\.([^\n]*?)(?:\.|\n|$)/i.exec(txt) || [])[1] || '';
+  let t = 6;
+  if (cls.tags.includes('Destructive')){ t += 18; why.push('Destructive'); }
+  else if (cls.tags.includes('Considerable')){ t += 8; why.push('Considerable'); }
+  if (/measured|mesonet|asos|awos|observed/i.test(src)){ t += 6; why.push('Measured gust'); }
+  else if (/spotter|chaser|law enforcement|emergency management|public|broadcast media|trained|reported/i.test(src)){ t += 5; why.push('Reported (' + src.trim().toLowerCase().replace(/ reported.*$/, '') + ')'); }
+  const gust = parseFloat((params.maxWindGust || [])[0]);
+  if (gust >= 80){ t += 6; why.push(`${gust} mph gusts`); } else if (gust >= 70){ t += 3; why.push(`${gust} mph gusts`); }
+  const hail = parseFloat((params.maxHailSize || [])[0]);
+  if (hail >= 2.75){ t += 4; why.push(`${hail}" hail`); } else if (hail >= 2){ t += 2; why.push(`${hail}" hail`); }
+  if (cls.tags.includes('Tornado possible')){ t += 5; why.push('Tornado possible'); }
+  const first = Math.min(Date.parse(p.sent), ...(p.references || []).map(r => Date.parse(r.sent)).filter(isFinite));
+  const mins = (Date.now() - first) / 60000;
+  if ((cls.tags.includes('Destructive') || cls.tags.includes('Considerable')) && mins >= 30){ t += mins >= 60 ? 5 : 3; why.push(`Going ${Math.round(mins)} min`); }
+  const motion = stormTrack(p);
+  if (motion && sunUp(motion.lat, motion.lon)){ t += 2; why.push('Daylight'); }
+  return Math.min(34, Math.max(0, t));   // capped under a confirmed tornado's ceiling
+}
 // Is the sun more than 2 degrees above the horizon here, right now?
 function sunUp(lat, lon){
   const d = new Date(), r = Math.PI / 180;
@@ -746,19 +769,12 @@ function watchability(p, cls, geom, mkts, fips){
   let threat = WATCH_EVENTS[cls.event] ?? 6;
   if (cls.event === 'Tornado Emergency') why.push('Tornado emergency');
   else if (cls.event === 'Tornado Warning') threat = tornadoThreat(p, cls, txt, why);
-  else if (cls.event === 'Severe Thunderstorm Warning'){
-    if (cls.tags.includes('Destructive')){ threat += 24; why.push('Destructive'); }
-    else if (cls.tags.includes('Considerable')){ threat += 12; why.push('Considerable'); }
-    if (cls.tags.includes('Tornado possible')){ threat += 6; why.push('Tornado possible'); }
-    const gust = parseFloat((params.maxWindGust || [])[0]);
-    if (gust >= 80){ threat += 4; why.push(`${gust} mph gusts`); }
-  }
+  else if (cls.event === 'Severe Thunderstorm Warning') threat = stormThreat(p, cls, txt, why);
   else if (cls.event === 'Flash Flood Warning' && cls.tags.includes('Considerable')){ threat += 12; why.push('Considerable'); }
   else if (cls.event === 'Dust Storm Warning' && /zero|near zero|less than (a )?quarter mile/i.test(txt)){ threat += 6; why.push('Near-zero visibility'); }
   else if (cls.event === 'Blizzard Warning' && /whiteout|impossible/i.test(txt)){ threat += 6; why.push('Whiteout wording'); }
   else if (cls.event === 'Snow Squall Warning' && /whiteout|zero|impossible/i.test(txt)){ threat += 6; why.push('Whiteout wording'); }
   const hail = parseFloat((params.maxHailSize || [])[0]);
-  if (/^Severe/.test(cls.event) && hail >= 2){ threat += 4; why.push(`${hail}" hail`); }
   threat = Math.min(40, threat);
   // People
   let inside = 0, path = 0, biggest = null;
