@@ -838,9 +838,12 @@ function watchability(p, cls, geom, mkts, fips){
   const seen = new Set();
   const motion = stormTrack(p);
   if (geom && townGrid){
-    const ring = (geom.type === 'Polygon' ? geom.coordinates[0] : geom.coordinates[0][0]);
-    const lat0 = ring.reduce((s, c) => s + c[1], 0) / ring.length, lon0 = ring.reduce((s, c) => s + c[0], 0) / ring.length;
-    for (const t of townsNear(lat0, lon0, 1)){
+    // Search the polygon's whole bounding box (big flash flood or dust storm polygons can run past a degree)
+    const all = (geom.type === 'Polygon' ? [geom.coordinates] : geom.coordinates).flatMap(pl => pl[0]);
+    const la = all.map(c => c[1]), lo = all.map(c => c[0]);
+    const lat0 = (Math.min(...la) + Math.max(...la)) / 2, lon0 = (Math.min(...lo) + Math.max(...lo)) / 2;
+    const pad = Math.max(Math.max(...la) - lat0, Math.max(...lo) - lon0, .1);
+    for (const t of townsNear(lat0, lon0, pad)){
       if (inGeom(t[3], t[4], geom)){ inside += t[2]; seen.add(t); if (!biggest || t[2] > biggest[2]) biggest = t; }
     }
   }
@@ -915,7 +918,7 @@ async function loadAlerts(){
 
   // Drop alerts that a newer active alert has replaced
   const replaced = new Set();
-  for (const f of data.features) for (const ref of (f.properties.references || [])) replaced.add(ref['@id'] || ref.identifier);
+  for (const f of data.features) for (const ref of (f.properties.references || [])){ if (ref['@id']) replaced.add(ref['@id']); if (ref.identifier) replaced.add(ref.identifier); }
 
   // New and upgraded badges: compare each alert's tier with the alert it replaced
   const tierNow = new Map(), upNow = new Map();
@@ -924,7 +927,7 @@ async function loadAlerts(){
     tierNow.set(p.id, cls.tier);
     let before = null, since = null;
     for (const ref of (p.references || [])){
-      const rid = ref['@id'] || ref.identifier;
+      const rid = ref.identifier || String(ref['@id'] || '').split('/').pop();   // match alert ids (the urn), not the URL form
       if (prevTier.has(rid)) before = Math.max(before ?? -1, prevTier.get(rid));
       if (upgradedAt.has(rid)) since = upgradedAt.get(rid);
     }
