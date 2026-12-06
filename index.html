@@ -104,6 +104,16 @@ aside h2{font:600 17px/1.2 var(--cond);margin:14px 16px 8px;color:var(--muted)}
 .levels button{background:transparent;border:1px solid var(--panel-edge);border-radius:4px;padding:5px 10px;cursor:pointer;font:600 15px/1 var(--cond);color:var(--muted)}
 .levels button[aria-pressed="true"]{background:var(--text);color:var(--sky);border-color:var(--text)}
 .poly{fill-opacity:.9;stroke:#fff !important;stroke-width:1.2;vector-effect:non-scaling-stroke;pointer-events:none}
+/* Tornado outlines by how the tornado is known: dashed = rotation on radar, solid = debris on radar, gold = eyes on it */
+.poly.det-indicated{stroke-dasharray:4 3}
+.poly.det-confirmed{stroke-width:2.2}
+.poly.det-observed{stroke:#ffd400 !important;stroke-width:2.8}
+.tag.det-indicated{background:#8a96a8}
+.tag.det-confirmed{background:#ff9f1a}
+.tag.det-observed{background:#ffd400}
+.legend .ln{width:18px;height:0;border-top:2px solid #fff;flex:none}
+.legend .ln.d{border-top-style:dashed}
+.legend .ln.o{border-top:3px solid #ffd400}
 .warn .issued{color:var(--muted)}
 .warn .also{font-size:13px;color:var(--muted);margin-top:4px}
 .mlink{background:none;border:0;padding:0;color:var(--text);text-decoration:underline;cursor:pointer;font:inherit}
@@ -342,11 +352,16 @@ function classify(p){
   const val = k => (params[k] || []).join(' ');
   let event = p.event;
   const tags = [];
+  let detect = null;   // tornado warnings: 'indicated' (rotation on radar), 'confirmed' (debris on radar), 'observed' (eyes on it)
   if (event === 'Tornado Warning'){
     if (/CATASTROPHIC/i.test(val('tornadoDamageThreat'))) event = 'Tornado Emergency';
     else if (/CONSIDERABLE/i.test(val('tornadoDamageThreat'))) tags.push('PDS');
-    if (/OBSERVED/i.test(val('tornadoDetection'))) tags.push('Observed');
-    else if (/RADAR/i.test(val('tornadoDetection'))) tags.push('Radar indicated');
+    const src = (/SOURCE\.\.\.([^\n]*?)(?:\.|\n|$)/i.exec(p.description || '') || [])[1] || '';
+    if (/chaser|spotter|law enforcement|emergency management|public|broadcast media|trained/i.test(src)) detect = 'observed';
+    else if (/radar confirmed/i.test(src) || /debris/i.test(p.description || '')) detect = 'confirmed';
+    else if (/OBSERVED/i.test(val('tornadoDetection'))) detect = 'observed';
+    else detect = 'indicated';
+    tags.push({indicated:'Radar indicated', confirmed:'Radar confirmed', observed:'Observed'}[detect]);
   }
   if (event === 'Severe Thunderstorm Warning'){
     // Destructive is the tier that triggers a Wireless Emergency Alert
@@ -365,7 +380,7 @@ function classify(p){
   if (event === 'Tornado Emergency') tier = 3;
   else if (event === 'Tornado Warning'){
     if (tags.includes('PDS')){ info.color = '#9b30ff'; info.p -= .5; key = 'Tornado Warning (PDS)'; tier = 2; }
-    else if (tags.includes('Observed')) tier = 1;
+    else if (detect !== 'indicated'){ tier = 1; info.p -= detect === 'observed' ? .3 : .2; }
   }
   else if (event === 'Severe Thunderstorm Warning'){
     if (tags.includes('Destructive')){ info.color = '#ff6a00'; info.p -= .5; key = 'Severe Thunderstorm Warning (destructive)'; tier = 2; }
@@ -373,7 +388,7 @@ function classify(p){
   }
   else if (event === 'Flash Flood Emergency') tier = 2;
   else if (event === 'Flash Flood Warning' && tags.includes('Considerable')) tier = 1;
-  return {event, tags, level, key, tier, ...info};
+  return {event, tags, level, key, tier, detect, ...info};
 }
 
 /* ---------- State ---------- */
@@ -716,14 +731,14 @@ function tornadoThreat(p, cls, txt, why){
   let t = 12;   // radar-indicated rotation
   if (/chaser|spotter|law enforcement|emergency management|public|broadcast media|trained/i.test(src)){ t += 16; why.push('Eyes on it (' + src.trim().toLowerCase().replace(/ confirmed tornado/, '') + ')'); }
   else if (/radar confirmed/i.test(src) || /debris/i.test(txt)){ t += 14; why.push('Debris on radar'); }
-  else if (cls.tags.includes('Observed')){ t += 12; why.push('Observed'); }
+  else if (cls.detect === 'observed'){ t += 12; why.push('Observed'); }
   else if (/strong rotation|well[- ]defined|large and (extremely )?dangerous/i.test(txt)){ t += 3; why.push('Strong rotation wording'); }
   if (cls.tags.includes('PDS')){ t += 10; why.push('PDS'); }
   if (/rain[- ]wrapped/i.test(txt)){ t -= 3; why.push('Rain-wrapped'); }
   // How long since the first warning in this chain: a long-tracked tornado keeps getting coverage
   const first = Math.min(Date.parse(p.sent), ...(p.references || []).map(r => Date.parse(r.sent)).filter(isFinite));
   const mins = (Date.now() - first) / 60000;
-  if (cls.tags.includes('Observed') && mins >= 30){ t += mins >= 60 ? 5 : 3; why.push(`Going ${Math.round(mins)} min`); }
+  if (cls.detect && cls.detect !== 'indicated' && mins >= 30){ t += mins >= 60 ? 5 : 3; why.push(`Going ${Math.round(mins)} min`); }
   const hail = parseFloat((params.maxHailSize || [])[0]);
   if (hail >= 2){ t += 2; why.push(`${hail}" hail`); }
   const motion = stormTrack(p);
@@ -829,7 +844,7 @@ function badges(p){
 }
 function shortEvent(cls){
   const name = cls.event.replace(/ Warning$/, '').replace('Severe Thunderstorm', 'Severe storm');
-  const tags = cls.tags.filter(x => x !== 'Radar indicated');
+  const tags = cls.tags;
   return name + (tags.length ? ' (' + tags.join(', ') + ')' : '');
 }
 function scoreColor(s){ return s >= 70 ? '#ff00ff' : s >= 50 ? '#e0201e' : s >= 35 ? '#e07b00' : '#6b7f9c'; }
@@ -1012,7 +1027,7 @@ function paint(){
 
   gPolys.selectAll('path')
     .data(polygons.filter(x => levels.has(x.cls.level)))
-    .join('path').attr('class','poly').attr('d', d => polyPath(d.geometry))
+    .join('path').attr('class', d => 'poly' + (d.cls.detect ? ' det-' + d.cls.detect : '')).attr('d', d => polyPath(d.geometry))
     .style('fill', d => d.cls.color).style('stroke', d => d.cls.color);
 
   const active = [...alertsByMarket.keys()].filter(id => topAlert(id))
@@ -1063,6 +1078,7 @@ function paint(){
     .map(c => `<div><span class="swatch" style="background:${c.color}"></span>${esc(c.name)}<span class="c">${spcCounts.get(c.code) || 0}</span></div>`).join('');
   $('legend').innerHTML = [...counts].sort((a,b) => a[1].p - b[1].p)
     .map(([ev, v]) => `<div><span class="swatch" style="background:${v.color}"></span>${esc(ev)}<span class="c">${v.n}</span></div>`).join('')
+    + (polygons.some(x => x.cls.detect && levels.has(x.cls.level)) ? `<div class="head">Tornado outlines</div><div><span class="ln d"></span>Rotation on radar</div><div><span class="ln"></span>Debris on radar</div><div><span class="ln o"></span>Seen (spotters, chasers, police)</div>` : '')
     + (spcRows ? `<div class="head">${esc(OUTLOOKS[outlookKey].short)}, markets</div>${spcRows}` : '');
 
   if (selected) renderPanel(selected);
@@ -1316,7 +1332,7 @@ function renderPanel(id){
     const also = others.length && mode !== 'counties'
       ? `<p class="also">Also covers ${others.map(x => `<button type="button" class="mlink" data-market="${esc(x)}">${esc(displayName(markets.get(x)?.name || x))}</button>`).join(', ')}</p>` : '';
     return `<div class="warn" style="border-color:${cls.color}">
-      <div class="ev">${esc(cls.event)}${badges(p).map(b => `<span class="badge${b === 'Upgraded' ? ' up' : ''}">${b}</span>`).join('')}${cls.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}${picked && fips.includes(picked) ? `<span class="here">${esc(pickedName)}</span>` : ''}</div>
+      <div class="ev">${esc(cls.event)}${badges(p).map(b => `<span class="badge${b === 'Upgraded' ? ' up' : ''}">${b}</span>`).join('')}${cls.tags.map(t => `<span class="tag${/^(Radar indicated|Radar confirmed|Observed)$/.test(t) && cls.detect ? ' det-' + cls.detect : ''}">${esc(t)}</span>`).join('')}${picked && fips.includes(picked) ? `<span class="here">${esc(pickedName)}</span>` : ''}</div>
       <p class="when">Until ${esc(marketTime(end, m.tz))}, ${esc(sydDayFmt.format(new Date(end)))} Sydney</p>
       <p class="issued">Issued ${esc(marketTime(p.sent, m.tz))}, ${esc(ago(p.sent))}</p>
       ${wline}
