@@ -397,7 +397,7 @@ function classify(p){
     else if (/CONSIDERABLE/i.test(val('tornadoDamageThreat'))) tags.push('PDS');
     const src = (/SOURCE\.\.\.([^\n]*?)(?:\.|\n|$)/i.exec(p.description || '') || [])[1] || '';
     if (/chaser|spotter|law enforcement|emergency management|public|broadcast media|trained/i.test(src)) detect = 'observed';
-    else if (/radar confirmed/i.test(src) || /debris/i.test(p.description || '')) detect = 'confirmed';
+    else if (/radar confirmed/i.test(src) || /debris signature|lofted debris|debris (was |is )?(detected|lofted|indicated) (on|by) radar/i.test(p.description || '')) detect = 'confirmed';   // not the stock "flying debris will be dangerous" impact line
     else if (/OBSERVED/i.test(val('tornadoDetection'))) detect = 'observed';
     else detect = 'indicated';
     tags.push({indicated:'Radar indicated', confirmed:'Radar confirmed', observed:'Observed'}[detect]);
@@ -772,7 +772,7 @@ function tornadoThreat(p, cls, txt, why){
   const src = (/SOURCE\.\.\.([^\n]*?)(?:\.|\n|$)/i.exec(txt) || [])[1] || '';
   let t = 12;   // radar-indicated rotation
   if (/chaser|spotter|law enforcement|emergency management|public|broadcast media|trained/i.test(src)){ t += 16; why.push('Eyes on it (' + src.trim().toLowerCase().replace(/ confirmed tornado/, '') + ')'); }
-  else if (/radar confirmed/i.test(src) || /debris/i.test(txt)){ t += 14; why.push('Debris on radar'); }
+  else if (cls.detect === 'confirmed'){ t += 14; why.push('Debris on radar'); }
   else if (cls.detect === 'observed'){ t += 12; why.push('Observed'); }
   else if (/strong rotation|well[- ]defined|large and (extremely )?dangerous/i.test(txt)){ t += 3; why.push('Strong rotation wording'); }
   if (cls.tags.includes('PDS')){ t += 10; why.push('PDS'); }
