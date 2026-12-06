@@ -129,6 +129,15 @@ aside h2{font:600 17px/1.2 var(--cond);margin:14px 16px 8px;color:var(--muted)}
 .rcap a{color:var(--text)}
 .hidden-note{font-size:13px;color:var(--muted);margin:-6px 0 12px}
 
+/* Tornado warnings ranked by watchability */
+.tlist{list-style:none;margin:0;padding:0 8px 8px}
+.tlist button{display:grid;grid-template-columns:44px 1fr;gap:10px;align-items:center;width:100%;text-align:left;background:transparent;border:0;border-radius:4px;padding:7px 8px;cursor:pointer}
+.tlist button:hover{background:var(--panel)}
+.tlist .sc{font:700 24px/1 var(--cond);text-align:center;border-radius:4px;padding:6px 0;color:#fff}
+.tlist .nm{font:600 16px/1.15 var(--cond);display:block}
+.tlist .ev{display:block;font-size:13px;color:var(--muted)}
+.tnote{font-size:12px;color:var(--muted);margin:-4px 16px 10px}
+.warn .wscore{font-size:13.5px;color:var(--text)}
 footer{padding:5px 18px;font-size:12px;color:var(--muted);border-top:1px solid var(--panel-edge);background:#0f1d31}
 
 @media (max-width:760px){
@@ -175,6 +184,11 @@ footer{padding:5px 18px;font-size:12px;color:var(--muted);border-top:1px solid v
 
 <main>
   <aside aria-label="Markets with active alerts">
+    <div id="twrap" hidden>
+      <h2>Tornado warnings by watchability</h2>
+      <p class="tnote">Score out of 100: threat (observed, debris, PDS), people in the warning and the storm's path, market size, time left.</p>
+      <ol class="tlist" id="tlist"></ol>
+    </div>
     <h2 id="listhead">Markets under alerts</h2>
     <ul class="mlist" id="mlist"></ul>
   </aside>
@@ -205,6 +219,7 @@ const ALERTS_URL = 'https://api.weather.gov/alerts/active?status=actual';
 const REFRESH_MS = 120000;
 const SYD        = 'Australia/Sydney';
 const STATIONS   = 'data/station-markets.json';
+const TOWNS      = 'data/towns.json';             // US places of 2,500+ people: [name, state, population, lat, lon] (GeoNames)
 /* Outlooks shaded under the warnings: SPC severe (SPC's own files first, NOAA's map server copy as backup)
    and WPC's Winter Storm Severity Index */
 const SPC_MS  = 'https://mapservices.weather.noaa.gov/vector/rest/services/outlooks/SPC_wx_outlks/MapServer';
@@ -357,6 +372,9 @@ let marketInfo = new Map();      // market name -> { rank, stations: [{ call, ne
 let alertMarkets = new Map();    // alert id -> [market ids], for "also covers"
 let polygons = [];               // storm-based warning shapes: [{ geometry, cls }]
 let levels = new Set(['warning','watch']);
+let tornadoes = [];              // tornado warnings ranked by watchability, one row per warning
+let scoreById = new Map();       // alert id -> watchability breakdown
+let townGrid = null;             // 1-degree cells -> towns, for quick lookups
 let outlookKey = 'spc1';         // 'off' or a key of OUTLOOKS
 try {
   const saved = localStorage.getItem('dsm-outlook');
@@ -603,6 +621,118 @@ async function refreshOutlook(force){
   if (key === outlookKey){ computeOutlookByMarket(); paint(); }
 }
 
+/* ---------- Watchability score for tornado warnings ----------
+   Out of 100. Threat 40: emergency, PDS, observed, radar-confirmed debris, big hail.
+   People 35: towns inside the warning, plus towns the storm reaches in the next 25 minutes
+   on its stated motion (counted twice, since that's where the tornado is heading).
+   Market 15: bigger markets have more stations and more crews on it. Time 10: minutes left.
+   NWS warnings carry no velocity values, so rotation strength is read from the warning's
+   own tags and wording rather than from radar. */
+async function loadTowns(){
+  try {
+    const r = await fetch(TOWNS);
+    if (!r.ok) return;
+    const rows = await r.json();
+    townGrid = new Map();
+    for (const t of rows){
+      const k = Math.floor(t[3]) + ',' + Math.floor(t[4]);
+      if (!townGrid.has(k)) townGrid.set(k, []);
+      townGrid.get(k).push(t);
+    }
+  } catch(e){ townGrid = null; }
+}
+function townsNear(lat, lon, pad){
+  const out = [];
+  if (!townGrid) return out;
+  for (let a = Math.floor(lat - pad); a <= Math.floor(lat + pad); a++)
+    for (let b = Math.floor(lon - pad); b <= Math.floor(lon + pad); b++)
+      for (const t of townGrid.get(a + ',' + b) || []) out.push(t);
+  return out;
+}
+function inRing(lat, lon, ring){   // ring of [lon, lat]
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++){
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    if ((yi > lat) !== (yj > lat) && lon < (xj - xi) * (lat - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+function inGeom(lat, lon, g){
+  const polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates;
+  return polys.some(poly => inRing(lat, lon, poly[0]) && !poly.slice(1).some(h => inRing(lat, lon, h)));
+}
+function km(lat1, lon1, lat2, lon2){
+  const r = Math.PI / 180, a = Math.sin((lat2 - lat1) * r / 2) ** 2 + Math.cos(lat1 * r) * Math.cos(lat2 * r) * Math.sin((lon2 - lon1) * r / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(a));
+}
+// "2026-12-07T21:44:00-00:00...storm...239DEG...31KT...32.36,-93.65"
+function stormMotion(p){
+  const t = ((p.parameters || {}).eventMotionDescription || [])[0];
+  if (!t) return null;
+  const m = /\.\.\.(\d+)DEG\.\.\.(\d+)KT\.\.\.(.+)$/.exec(t);
+  if (!m) return null;
+  const pts = m[3].trim().split(/\s+/).map(s => s.split(',').map(Number)).filter(a => a.length === 2 && a.every(isFinite));
+  if (!pts.length) return null;
+  const lat = pts.reduce((s, a) => s + a[0], 0) / pts.length, lon = pts.reduce((s, a) => s + a[1], 0) / pts.length;
+  return {lat, lon, toward: (+m[1] + 180) % 360, kmh: +m[2] * 1.852};
+}
+function watchability(p, cls, geom, mkts){
+  const params = p.parameters || {}, txt = (p.description || '') + ' ' + (p.headline || '');
+  // Threat
+  let threat = 0;
+  const why = [];
+  if (cls.event === 'Tornado Emergency'){ threat = 40; why.push('Tornado emergency'); }
+  else {
+    threat = 8;
+    if (cls.tags.includes('PDS')){ threat += 12; why.push('PDS'); }
+    if (cls.tags.includes('Observed')){ threat += 12; why.push('Observed'); }
+    if (/radar confirmed|debris/i.test(txt)){ threat += 8; why.push('Debris on radar'); }
+    else if (/large and (extremely )?dangerous|strong rotation|well[- ]defined/i.test(txt)){ threat += 4; why.push('Strong rotation wording'); }
+    const hail = parseFloat((params.maxHailSize || [])[0]);
+    if (hail >= 2){ threat += 4; why.push(`${hail}" hail`); }
+    threat = Math.min(40, threat);
+  }
+  // People
+  let inside = 0, path = 0, biggest = null;
+  const seen = new Set();
+  const motion = stormMotion(p);
+  if (geom && townGrid){
+    const ring = (geom.type === 'Polygon' ? geom.coordinates[0] : geom.coordinates[0][0]);
+    const lat0 = ring.reduce((s, c) => s + c[1], 0) / ring.length, lon0 = ring.reduce((s, c) => s + c[0], 0) / ring.length;
+    for (const t of townsNear(lat0, lon0, 1)){
+      if (inGeom(t[3], t[4], geom)){ inside += t[2]; seen.add(t); if (!biggest || t[2] > biggest[2]) biggest = t; }
+    }
+  }
+  if (motion && townGrid){
+    // Sample the track every 5 minutes for 25 minutes; towns within 6 km of it count
+    const r = Math.PI / 180, steps = [];
+    for (let min = 0; min <= 25; min += 5){
+      const d = motion.kmh * min / 60;
+      steps.push([motion.lat + d * Math.cos(motion.toward * r) / 111, motion.lon + d * Math.sin(motion.toward * r) / (111 * Math.cos(motion.lat * r))]);
+    }
+    const hit = new Set();
+    for (const [la, lo] of steps) for (const t of townsNear(la, lo, .2)) if (!hit.has(t) && km(la, lo, t[3], t[4]) <= 6){ hit.add(t); path += t[2]; if (!biggest || t[2] > biggest[2]) biggest = t; }
+  }
+  const eff = inside + path * 2;
+  const people = Math.round(35 * Math.min(1, Math.log10(1 + eff / 1000) / Math.log10(301)));
+  // Market size: best-ranked market the warning touches
+  const ranks = mkts.map(id => markets.get(id)?.rank).filter(x => x != null);
+  const best = ranks.length ? Math.min(...ranks) : 210;
+  const market = Math.round(15 - 12 * (Math.min(best, 210) - 1) / 209);
+  // Time left
+  const left = Math.max(0, (new Date(p.ends || p.expires) - Date.now()) / 60000);
+  const time = Math.round(Math.min(10, left / 4));
+  return {score: threat + people + market + time, threat, people, market, time, why, inside, path, biggest, motion, left};
+}
+function scoreColor(s){ return s >= 70 ? '#ff00ff' : s >= 50 ? '#e0201e' : s >= 35 ? '#e07b00' : '#6b7f9c'; }
+function peopleWords(w){
+  const n = w.inside + w.path;
+  if (!townGrid) return 'town list not loaded';
+  if (!n) return 'no towns of 2,500+ in the warning or path';
+  const fmt = x => x >= 1e6 ? (x / 1e6).toFixed(1) + 'm' : x >= 1000 ? Math.round(x / 1000) + 'k' : String(x);
+  return `about ${fmt(w.inside)} in the warning` + (w.path ? `, ${fmt(w.path)} in the next 25 min of its path` : '');
+}
+
 async function loadAlerts(){
   let data;
   try {
@@ -654,11 +784,31 @@ async function loadAlerts(){
   for (const list of nextCounty.values()) list.sort((a, b) => a.cls.p - b.cls.p);
   alertsByCounty = nextCounty;
   polygons = nextPolys.sort((a, b) => b.cls.p - a.cls.p);   // most serious drawn last, on top
+  scoreTornadoes(data.features, replaced);
 
   $('updated').textContent = 'updated ' + sydFmt.format(new Date());
   $('foot').textContent = `Alerts from the National Weather Service (api.weather.gov), refreshed every 2 minutes. ${used} ${used === 1 ? 'alert' : 'alerts'} placed` +
     (unmatched ? `, ${unmatched} without a matching county (mostly marine and offshore zones).` : '.');
   paint();
+}
+
+function scoreTornadoes(features, replaced){
+  const list = [], scores = new Map();
+  for (const f of features){
+    const p = f.properties;
+    if (p.messageType === 'Cancel' || replaced.has(p['@id']) || replaced.has(p.id)) continue;
+    if (p.event !== 'Tornado Warning') continue;
+    const mkts = alertMarkets.get(p.id);
+    if (!mkts || !mkts.length) continue;
+    const cls = classify(p);
+    const geom = f.geometry && /Polygon/.test(f.geometry.type) ? f.geometry : null;
+    const w = watchability(p, cls, geom, mkts);
+    scores.set(p.id, w);
+    const fips = ((p.geocode && p.geocode.SAME) || []).map(norm).filter(x => countyToMarket.has(x));
+    list.push({p, cls, mkts, fips, w});
+  }
+  tornadoes = list.sort((a, b) => b.w.score - a.w.score);
+  scoreById = scores;
 }
 
 /* ---------- Drawing ---------- */
@@ -755,6 +905,19 @@ function paint(){
       <span><span class="nm">${esc(displayName(m.name))}</span><span class="ev">${esc(l[0].cls.event)}${l[0].cls.tags.length ? ' (' + esc(l[0].cls.tags.join(', ')) + ')' : ''}</span></span>
       <span class="n">${l.length}</span></button></li>`;
   }).join('') : `<li class="empty">Nothing at the levels selected right now.</li>`;
+
+  // Tornado warnings by watchability
+  const showT = levels.has('warning') && tornadoes.length;
+  $('twrap').hidden = !showT;
+  if (showT) $('tlist').innerHTML = tornadoes.map((t, i) => {
+    const w = t.w, m = markets.get(t.mkts[0]);
+    const place = w.biggest ? `${w.biggest[0]}, ${w.biggest[1]}` : (t.fips.length ? `${countyName.get(t.fips[0]) || t.fips[0]} County` : t.p.areaDesc);
+    const mins = Math.round(w.left);
+    return `<li><button type="button" data-t="${i}">
+      <span class="sc" style="background:${scoreColor(w.score)}">${w.score}</span>
+      <span><span class="nm">${esc(place)}</span><span class="ev">${esc(displayName(m?.name || ''))}${t.mkts.length > 1 ? ` +${t.mkts.length - 1}` : ''} · ${esc([t.cls.event === 'Tornado Emergency' ? 'Emergency' : null, ...t.cls.tags.filter(x => x !== 'Radar indicated')].filter(Boolean).join(', ') || 'Radar indicated')} · ${mins} min left</span></span>
+    </button></li>`;
+  }).join('');
 
   // Legend
   const counts = new Map();
@@ -991,7 +1154,10 @@ function renderPanel(id){
   const picked = pickedCounty && countyToMarket.get(pickedCounty) === id ? pickedCounty : null;
   const pickedName = picked ? `${countyName.get(picked) || picked} County` : '';
   let radarCount = 0;
+  if (picked) list.sort((a, b) => (b.fips.includes(picked) - a.fips.includes(picked)) || a.cls.p - b.cls.p);
   const warnings = list.length ? list.map(({p, cls, fips, geom}, i) => {
+    const w = scoreById.get(p.id);
+    const wline = w ? `<p class="wscore"><b>Watchability ${w.score}/100</b>: threat ${w.threat}/40${w.why.length ? ' (' + esc(w.why.join(', ')) + ')' : ''}, people ${w.people}/35 (${esc(peopleWords(w))}), market ${w.market}/15, time ${w.time}/10</p>` : '';
     const names = fips.map(f => countyName.get(f) || f).sort();
     const end = p.ends || p.expires;
     const others = (alertMarkets.get(p.id) || []).filter(x => x !== id);
@@ -1001,6 +1167,7 @@ function renderPanel(id){
       <div class="ev">${esc(cls.event)}${cls.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}${picked && fips.includes(picked) ? `<span class="here">${esc(pickedName)}</span>` : ''}</div>
       <p class="when">Until ${esc(marketTime(end, m.tz))}, ${esc(sydDayFmt.format(new Date(end)))} Sydney</p>
       <p class="issued">Issued ${esc(marketTime(p.sent, m.tz))}, ${esc(ago(p.sent))}</p>
+      ${wline}
       <p class="small">${mode === 'counties' ? '' : esc(names.join(', ')) + '<br>'}${esc(p.senderName || '')}</p>
       ${also}
       ${geom && RADAR_EVENTS.test(cls.event) && radarCount++ < 3 ? `<div class="radar" data-i="${i}"></div><p class="rcap">Loading radar…</p>` : ''}
@@ -1051,6 +1218,14 @@ function closePanel(){
 /* ---------- Wiring ---------- */
 $('mlist').addEventListener('click', e => { const b = e.target.closest('button[data-id]'); if (b){ pickedCounty = null; select(b.dataset.id, true); } });
 $('close').addEventListener('click', closePanel);
+$('tlist').addEventListener('click', e => {
+  const b = e.target.closest('button[data-t]');
+  const t = b && tornadoes[+b.dataset.t];
+  if (!t) return;
+  const id = t.mkts[0];
+  pickedCounty = t.fips.find(f => countyToMarket.get(f) === id) || null;
+  select(id, true);
+});
 $('pbody').addEventListener('click', e => {
   const b = e.target.closest('button[data-market]');
   if (b){ pickedCounty = null; select(b.dataset.market, true); }
@@ -1112,8 +1287,10 @@ $('zreset').addEventListener('click', () => svg.transition().call(zoom.transform
   if (mode !== 'counties') await loadStationList();
   buildFeatures();
   drawBase();
+  const townsReady = loadTowns();
   await loadAlerts();
   setInterval(loadAlerts, REFRESH_MS);
+  townsReady.then(() => loadAlerts());
   refreshOutlook();
   radarSitesReady = loadRadarSites();
   setInterval(() => refreshOutlook(true), OUTLOOK_REFRESH_MS);
