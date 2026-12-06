@@ -693,11 +693,12 @@ function stormTrack(p){
   const t = ((p.parameters || {}).eventMotionDescription || [])[0];
   if (!t) return null;
   const m = /\.\.\.(\d+)DEG\.\.\.(\d+)KT\.\.\.(.+)$/.exec(t);
+  const at = Date.parse(t.split('...')[0]);
   if (!m) return null;
   const pts = m[3].trim().split(/\s+/).map(s => s.split(',').map(Number)).filter(a => a.length === 2 && a.every(isFinite));
   if (!pts.length) return null;
   const lat = pts.reduce((s, a) => s + a[0], 0) / pts.length, lon = pts.reduce((s, a) => s + a[1], 0) / pts.length;
-  return {lat, lon, toward: (+m[1] + 180) % 360, kmh: +m[2] * 1.852};
+  return {lat, lon, toward: (+m[1] + 180) % 360, kmh: +m[2] * 1.852, at: isFinite(at) ? at : Date.now()};
 }
 // Warnings ranked for watchability, and how threatening each kind is on its own (out of 40)
 const WATCH_EVENTS = {
@@ -706,17 +707,45 @@ const WATCH_EVENTS = {
   'Severe Thunderstorm Warning': 6, 'Flash Flood Warning': 10, 'Dust Storm Warning': 26,
   'Blizzard Warning': 20, 'Snow Squall Warning': 22, 'Ice Storm Warning': 24, 'Fire Warning': 28
 };
+/* Tornado threat, out of 40. Built from the warning's own fields and wording:
+   how it was confirmed (radar rotation < debris on radar < eyes on it), the damage tier,
+   how long it has been going, hail, and whether there's daylight to see it in. */
+function tornadoThreat(p, cls, txt, why){
+  const params = p.parameters || {};
+  const src = (/SOURCE\.\.\.([^\n]*?)(?:\.|\n|$)/i.exec(txt) || [])[1] || '';
+  let t = 12;   // radar-indicated rotation
+  if (/chaser|spotter|law enforcement|emergency management|public|broadcast media|trained/i.test(src)){ t += 16; why.push('Eyes on it (' + src.trim().toLowerCase().replace(/ confirmed tornado/, '') + ')'); }
+  else if (/radar confirmed/i.test(src) || /debris/i.test(txt)){ t += 14; why.push('Debris on radar'); }
+  else if (cls.tags.includes('Observed')){ t += 12; why.push('Observed'); }
+  else if (/strong rotation|well[- ]defined|large and (extremely )?dangerous/i.test(txt)){ t += 3; why.push('Strong rotation wording'); }
+  if (cls.tags.includes('PDS')){ t += 10; why.push('PDS'); }
+  if (/rain[- ]wrapped/i.test(txt)){ t -= 3; why.push('Rain-wrapped'); }
+  // How long since the first warning in this chain: a long-tracked tornado keeps getting coverage
+  const first = Math.min(Date.parse(p.sent), ...(p.references || []).map(r => Date.parse(r.sent)).filter(isFinite));
+  const mins = (Date.now() - first) / 60000;
+  if (cls.tags.includes('Observed') && mins >= 30){ t += mins >= 60 ? 5 : 3; why.push(`Going ${Math.round(mins)} min`); }
+  const hail = parseFloat((params.maxHailSize || [])[0]);
+  if (hail >= 2){ t += 2; why.push(`${hail}" hail`); }
+  const motion = stormTrack(p);
+  if (motion && sunUp(motion.lat, motion.lon)){ t += 3; why.push('Daylight'); }
+  return Math.min(40, Math.max(0, t));
+}
+// Is the sun more than 2 degrees above the horizon here, right now?
+function sunUp(lat, lon){
+  const d = new Date(), r = Math.PI / 180;
+  const day = (Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - Date.UTC(d.getUTCFullYear(), 0, 0)) / 864e5;
+  const decl = -23.44 * Math.cos(2 * Math.PI / 365 * (day + 10));
+  const solarHour = d.getUTCHours() + d.getUTCMinutes() / 60 + lon / 15;
+  const ha = (solarHour - 12) * 15;
+  const alt = Math.asin(Math.sin(lat * r) * Math.sin(decl * r) + Math.cos(lat * r) * Math.cos(decl * r) * Math.cos(ha * r)) / r;
+  return alt > 2;
+}
 function watchability(p, cls, geom, mkts, fips){
   const params = p.parameters || {}, txt = (p.description || '') + ' ' + (p.headline || '');
   const why = [];
   let threat = WATCH_EVENTS[cls.event] ?? 6;
   if (cls.event === 'Tornado Emergency') why.push('Tornado emergency');
-  else if (cls.event === 'Tornado Warning'){
-    if (cls.tags.includes('PDS')){ threat += 12; why.push('PDS'); }
-    if (cls.tags.includes('Observed')){ threat += 12; why.push('Observed'); }
-    if (/radar confirmed|debris/i.test(txt)){ threat += 8; why.push('Debris on radar'); }
-    else if (/large and (extremely )?dangerous|strong rotation|well[- ]defined/i.test(txt)){ threat += 4; why.push('Strong rotation wording'); }
-  }
+  else if (cls.event === 'Tornado Warning') threat = tornadoThreat(p, cls, txt, why);
   else if (cls.event === 'Severe Thunderstorm Warning'){
     if (cls.tags.includes('Destructive')){ threat += 24; why.push('Destructive'); }
     else if (cls.tags.includes('Considerable')){ threat += 12; why.push('Considerable'); }
@@ -729,7 +758,7 @@ function watchability(p, cls, geom, mkts, fips){
   else if (cls.event === 'Blizzard Warning' && /whiteout|impossible/i.test(txt)){ threat += 6; why.push('Whiteout wording'); }
   else if (cls.event === 'Snow Squall Warning' && /whiteout|zero|impossible/i.test(txt)){ threat += 6; why.push('Whiteout wording'); }
   const hail = parseFloat((params.maxHailSize || [])[0]);
-  if (/^(Tornado|Severe)/.test(cls.event) && hail >= 2){ threat += 4; why.push(`${hail}" hail`); }
+  if (/^Severe/.test(cls.event) && hail >= 2){ threat += 4; why.push(`${hail}" hail`); }
   threat = Math.min(40, threat);
   // People
   let inside = 0, path = 0, biggest = null;
@@ -742,15 +771,23 @@ function watchability(p, cls, geom, mkts, fips){
       if (inGeom(t[3], t[4], geom)){ inside += t[2]; seen.add(t); if (!biggest || t[2] > biggest[2]) biggest = t; }
     }
   }
+  let next = null;   // the biggest town the storm reaches in the next 25 minutes, and when
   if (motion && townGrid){
-    // Sample the track every 5 minutes for 25 minutes; towns within 6 km of it count
-    const r = Math.PI / 180, steps = [];
-    for (let min = 0; min <= 25; min += 5){
-      const d = motion.kmh * min / 60;
-      steps.push([motion.lat + d * Math.cos(motion.toward * r) / 111, motion.lon + d * Math.sin(motion.toward * r) / (111 * Math.cos(motion.lat * r))]);
-    }
+    // Start from where the storm should be now (the motion line is timed), then sample every
+    // 2.5 minutes for 25 minutes. Towns within 6 km count; the sooner, the more they count.
+    const r = Math.PI / 180, since = Math.min(30, Math.max(0, (Date.now() - motion.at) / 60000));
     const hit = new Set();
-    for (const [la, lo] of steps) for (const t of townsNear(la, lo, .2)) if (!hit.has(t) && km(la, lo, t[3], t[4]) <= 6){ hit.add(t); path += t[2]; if (!biggest || t[2] > biggest[2]) biggest = t; }
+    for (let min = 0; min <= 25; min += 2.5){
+      const d = motion.kmh * (since + min) / 60;
+      const la = motion.lat + d * Math.cos(motion.toward * r) / 111, lo = motion.lon + d * Math.sin(motion.toward * r) / (111 * Math.cos(motion.lat * r));
+      for (const t of townsNear(la, lo, .2)){
+        if (hit.has(t) || km(la, lo, t[3], t[4]) > 6) continue;
+        hit.add(t);
+        path += t[2] * (min <= 10 ? 1.5 : 1);
+        if (!next || t[2] > next.t[2]) next = {t, min};
+      }
+    }
+    if (next && (!biggest || next.t[2] >= biggest[2] * .5)) biggest = next.t;
   }
   if (!geom && townGrid){
     // Drawn by county (blizzards, ice storms): everyone in the listed counties, capped lower below
@@ -766,7 +803,7 @@ function watchability(p, cls, geom, mkts, fips){
   // Time left
   const left = Math.max(0, (new Date(p.ends || p.expires) - Date.now()) / 60000);
   const time = Math.round(Math.min(geom ? 15 : 5, left / 3));   // county-wide, all-day events aren't as urgent
-  return {score: threat + people + market + time, threat, people, market, time, why, inside, path, biggest, motion, left};
+  return {score: threat + people + market + time, threat, people, market, time, why, inside, path: Math.round(path), biggest, next, motion, left};
 }
 function badges(p){
   const out = [];
@@ -785,7 +822,8 @@ function peopleWords(w){
   if (!townGrid) return 'town list not loaded';
   if (!n) return 'no towns of 2,500+ in the warning or path';
   const fmt = x => x >= 1e6 ? (x / 1e6).toFixed(1) + 'm' : x >= 1000 ? Math.round(x / 1000) + 'k' : String(x);
-  return `about ${fmt(w.inside)} in the warning` + (w.path ? `, ${fmt(w.path)} in the next 25 min of its path` : '');
+  return `about ${fmt(w.inside)} in the warning` + (w.path ? `, ${fmt(w.path)} in the next 25 min of its path` : '') +
+    (w.next ? `; reaches ${w.next.t[0]} in about ${Math.max(1, Math.round(w.next.min))} min` : '');
 }
 
 async function loadAlerts(){
@@ -982,7 +1020,8 @@ function paint(){
   $('twrap').hidden = !showT;
   if (showT) $('tlist').innerHTML = ranked.slice(0, 20).map((t, i) => {
     const w = t.w, m = markets.get(t.mkts[0]);
-    const place = w.biggest ? `${w.biggest[0]}, ${w.biggest[1]}` : (t.fips.length ? `${countyName.get(t.fips[0]) || t.fips[0]} County` : t.p.areaDesc);
+    const place = w.next && w.next.t === w.biggest ? `${w.biggest[0]}, ${w.biggest[1]} in ~${Math.max(1, Math.round(w.next.min))} min`
+      : w.biggest ? `${w.biggest[0]}, ${w.biggest[1]}` : (t.fips.length ? `${countyName.get(t.fips[0]) || t.fips[0]} County` : t.p.areaDesc);
     const mins = Math.round(w.left);
     return `<li><button type="button" data-t="${i}">
       <span class="sc" style="background:${scoreColor(w.score)}">${w.score}</span>
