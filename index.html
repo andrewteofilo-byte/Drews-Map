@@ -903,7 +903,7 @@ async function loadAlerts(){
     }
   }
   for (const list of next.values())
-    list.sort((a,b) => a.cls.p - b.cls.p || new Date(a.p.ends || a.p.expires) - new Date(b.p.ends || b.p.expires));
+    list.sort((a,b) => a.cls.p - b.cls.p || Date.parse(b.p.sent) - Date.parse(a.p.sent));   // most severe, then latest update
   alertsByMarket = next;
   alertMarkets = nextAlso;
   for (const list of nextCounty.values()) list.sort((a, b) => a.cls.p - b.cls.p);
@@ -1301,7 +1301,12 @@ function renderPanel(id){
   const picked = pickedCounty && countyToMarket.get(pickedCounty) === id ? pickedCounty : null;
   const pickedName = picked ? `${countyName.get(picked) || picked} County` : '';
   let radarCount = 0;
-  if (picked) list.sort((a, b) => (b.fips.includes(picked) - a.fips.includes(picked)) || a.cls.p - b.cls.p);
+  // Most severe first. Between equally severe warnings: the clicked county's, then the higher
+  // watchability score, then the most recent update.
+  list.sort((a, b) => a.cls.p - b.cls.p
+    || (picked ? b.fips.includes(picked) - a.fips.includes(picked) : 0)
+    || (scoreById.get(b.p.id)?.score ?? -1) - (scoreById.get(a.p.id)?.score ?? -1)
+    || Date.parse(b.p.sent) - Date.parse(a.p.sent));
   const warnings = list.length ? list.map(({p, cls, fips, geom}, i) => {
     const w = scoreById.get(p.id);
     const wline = w ? `<p class="wscore"><b>Watchability ${w.score}/100</b>: threat ${w.threat}/40${w.why.length ? ' (' + esc(w.why.join(', ')) + ')' : ''}, people ${w.people}/35 (${esc(peopleWords(w))}), market ${w.market}/10, time ${w.time}/15</p>` : '';
