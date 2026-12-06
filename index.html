@@ -270,7 +270,7 @@ const ALERTS_URL = 'https://api.weather.gov/alerts/active?status=actual';
 const REFRESH_MS = 120000;
 const SYD        = 'Australia/Sydney';
 const STATIONS   = 'data/station-markets.json';
-const TOWNS      = 'data/towns.json';             // US places of 2,500+ people: [name, state, population, lat, lon, county FIPS] (GeoNames)
+const TOWNS      = 'data/towns.json';             // US places of 1,000+ people, neighbourhoods left out so cities are not counted twice: [name, state, population, lat, lon, county FIPS] (GeoNames)
 /* Outlooks shaded under the warnings: SPC severe (SPC's own files first, NOAA's map server copy as backup)
    and WPC's Winter Storm Severity Index */
 const SPC_MS  = 'https://mapservices.weather.noaa.gov/vector/rest/services/outlooks/SPC_wx_outlks/MapServer';
@@ -898,7 +898,7 @@ function scoreColor(s){ return s >= 70 ? '#ff00ff' : s >= 50 ? '#e0201e' : s >= 
 function peopleWords(w){
   const n = w.inside + w.path;
   if (!townGrid) return 'town list not loaded';
-  if (!n) return 'no towns of 2,500+ in the warning or path';
+  if (!n) return 'no towns of 1,000+ in the warning or path';
   const fmt = x => x >= 1e6 ? (x / 1e6).toFixed(1) + 'm' : x >= 1000 ? Math.round(x / 1000) + 'k' : String(x);
   return `about ${fmt(w.inside)} in the warning` + (w.path ? `, ${fmt(w.path)} in the next 25 min of its path` : '') +
     (w.next ? `; reaches ${w.next.t[0]} in about ${Math.max(1, Math.round(w.next.min))} min` : '');
