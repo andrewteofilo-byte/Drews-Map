@@ -108,6 +108,14 @@ aside h2{font:600 17px/1.2 var(--cond);margin:14px 16px 8px;color:var(--muted)}
 .poly.det-indicated{stroke-dasharray:4 3}
 .poly.det-confirmed{stroke-width:2.2}
 .poly.det-observed{stroke:#ffd400 !important;stroke-width:2.8}
+.rpt{stroke:#0b1626;stroke-width:1;vector-effect:non-scaling-stroke;cursor:pointer}
+.rpt:hover{stroke:#fff;stroke-width:2}
+.legend .sym{width:14px;height:14px;flex:none}
+.rlist{list-style:none;margin:0;padding:0;font-size:13.5px}
+.rlist li{display:flex;gap:8px;align-items:baseline;padding:4px 0;border-bottom:1px solid var(--panel-edge)}
+.rlist .k{font:700 14px/1 var(--cond);flex:none;min-width:74px}
+.rlist .m{color:var(--muted)}
+#rep[aria-pressed="true"]{background:var(--text);color:var(--sky);border-color:var(--text)}
 .tag.ending{background:#3d5577;color:#e9eff7}
 .tag.det-indicated{background:#8a96a8}
 .tag.det-confirmed{background:#ff9f1a}
@@ -207,6 +215,7 @@ footer{padding:5px 18px;font-size:12px;color:var(--muted);border-top:1px solid v
     <button type="button" data-level="warning" aria-pressed="true">Warnings</button>
     <button type="button" data-level="watch" aria-pressed="true">Watches</button>
     <button type="button" data-level="other" aria-pressed="false">Advisories</button>
+    <button type="button" id="rep" aria-pressed="true" title="NWS local storm reports from the last 3 hours">Reports</button>
   </div>
   <div class="outlook" role="group" aria-label="Outlook shaded on the map">
     <button type="button" data-o="off">Off</button>
@@ -295,6 +304,7 @@ const OUTLOOK_REFRESH_MS = 900000;
 const RADAR_SITES  = 'https://api.weather.gov/radar/stations';
 const NOAA_RADAR   = 'https://opengeo.ncep.noaa.gov/geoserver';        // per-site reflectivity, airport-radar velocity, national mosaic
 const IEM_TILES    = 'https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0';  // NEXRAD single-site tiles (N0S velocity, N0B reflectivity)
+const LSR_URL      = 'https://mesonet.agron.iastate.edu/geojson/lsr.py?hours=3';   // NWS local storm reports, last 3 hours
 const IEM_CURRENT  = 'https://mesonet.agron.iastate.edu/json/ridge_current.py?product=';  // latest scan time per site
 // N0U (the old base velocity) stopped in 2023; N0S storm-relative velocity and N0B super-res reflectivity are live
 const COUNTY_LINES = 'https://cdn.jsdelivr.net/npm/us-atlas@3/counties-10m.json'; // unprojected county outlines for the snippet
@@ -447,6 +457,10 @@ let marketInfo = new Map();      // market name -> { rank, stations: [{ call, ne
 let alertMarkets = new Map();    // alert id -> [market ids], for "also covers"
 let polygons = [];               // storm-based warning shapes: [{ geometry, cls }]
 let levels = new Set(['warning','watch']);
+let reports = [];               // local storm reports: [{kind, lonlat, p, fips}]
+let showReports = true;
+try { showReports = localStorage.getItem('dsm-reports') !== 'off'; } catch(e){}
+let zoomK = 1;
 let prevTier = new Map();        // alert id -> damage tier last refresh, to spot upgrades
 let upgradedAt = new Map();      // alert id -> when it was upgraded (carried down the update chain)
 let ranked = [];              // tornado warnings ranked by watchability, one row per warning
@@ -1009,10 +1023,14 @@ const gCty = root.append('g');      // every county: shaded by its own alert, an
 const gMarkets = root.append('g');  // market borders drawn over the counties
 const gStates = root.append('g');
 const gPolys = root.append('g');
+const gReports = root.append('g');
 const path = d3.geoPath();
 // The county map is pre-projected with this projection, so warning shapes line up with it
 const polyPath = d3.geoPath(d3.geoAlbersUsa().scale(1300).translate([487.5, 305]));
-const zoom = d3.zoom().scaleExtent([1, 14]).on('zoom', e => root.attr('transform', e.transform));
+const zoom = d3.zoom().scaleExtent([1, 14]).on('zoom', e => {
+  root.attr('transform', e.transform);
+  if (e.transform.k !== zoomK){ zoomK = e.transform.k; drawReports(); }   // keep report symbols the same size on screen
+});
 svg.call(zoom).on('dblclick.zoom', null);
 
 function drawBase(){
@@ -1051,6 +1069,25 @@ function drawBase(){
     .join('path').attr('class','mkt').attr('d', path);
 }
 
+function drawReports(){
+  const proj = polyPath.projection();
+  const shown = showReports ? reports.filter(r => proj(r.lonlat)) : [];
+  gReports.selectAll('path').data(shown).join('path')
+    .attr('class','rpt')
+    .attr('d', d => d3.symbol(REPORT_KINDS[d.kind].sym, REPORT_KINDS[d.kind].size)())
+    .attr('transform', d => { const [x, y] = proj(d.lonlat); return `translate(${x},${y}) scale(${1 / zoomK},${(REPORT_KINDS[d.kind].flip ? -1 : 1) / zoomK})`; })
+    .style('fill', d => REPORT_KINDS[d.kind].color)
+    .on('mousemove click', (e, d) => {
+      const l = reportLine(d), tip = $('tip'), r = $('mapwrap').getBoundingClientRect();
+      tip.innerHTML = `<b>${esc(l.head)}</b>${esc(l.where)}<br>${esc(l.when)}${l.src ? '<br>' + esc(l.src) : ''}${l.remark ? '<br>' + esc(l.remark.slice(0, 160)) : ''}`;
+      tip.style.display = 'block';
+      tip.style.left = Math.min(e.clientX - r.left + 14, r.width - 250) + 'px';
+      tip.style.top = (e.clientY - r.top + 14) + 'px';
+      e.stopPropagation();
+    })
+    .on('mouseleave', () => { $('tip').style.display = 'none'; });
+  gReports.selectAll('path').filter(d => d.kind === 'tornado').raise();
+}
 function countyVisible(f){ return (alertsByCounty.get(f) || []).filter(a => levels.has(a.cls.level)); }
 function visible(id){ return (alertsByMarket.get(id) || []).filter(a => levels.has(a.cls.level)); }
 function topAlert(id){ const l = visible(id); return l.length ? l[0] : null; }
@@ -1078,6 +1115,8 @@ function paint(){
     .data(polygons.filter(x => levels.has(x.cls.level)))
     .join('path').attr('class', d => 'poly' + (d.cls.detect ? ' det-' + d.cls.detect : '')).attr('d', d => polyPath(d.geometry))
     .style('fill', d => d.cls.color).style('stroke', d => d.cls.color);
+
+  drawReports();
 
   const active = [...alertsByMarket.keys()].filter(id => topAlert(id))
     .sort((a,b) => topAlert(a).cls.p - topAlert(b).cls.p || (markets.get(a).rank ?? 999) - (markets.get(b).rank ?? 999));
@@ -1128,6 +1167,8 @@ function paint(){
   $('legend').innerHTML = [...counts].sort((a,b) => a[1].p - b[1].p)
     .map(([ev, v]) => `<div><span class="swatch" style="background:${v.color}"></span>${esc(ev)}<span class="c">${v.n}</span></div>`).join('')
     + (polygons.some(x => x.cls.detect && levels.has(x.cls.level)) ? `<div class="head">Tornado outlines</div><div><span class="ln d"></span>Rotation on radar</div><div><span class="ln"></span>Debris on radar</div><div><span class="ln o"></span>Seen (spotters, chasers, police)</div>` : '')
+    + (showReports && reports.length ? `<div class="head">Storm reports, last 3 hours</div>` + Object.entries(REPORT_KINDS).filter(([k]) => reports.some(r => r.kind === k))
+        .map(([k, v]) => `<div><svg class="sym" viewBox="-8 -8 16 16"><path d="${d3.symbol(v.sym, v.size * .9)()}" transform="${v.flip ? 'scale(1,-1)' : ''}" fill="${v.color}" stroke="#0b1626"/></svg>${esc(v.label)}<span class="c">${reports.filter(r => r.kind === k).length}</span></div>`).join('') : '')
     + (spcRows ? `<div class="head">${esc(OUTLOOKS[outlookKey].short)}, markets</div>${spcRows}` : '');
 
   if (selected) renderPanel(selected);
@@ -1159,11 +1200,55 @@ async function loadScanTimes(prod){
     return map;
   } catch(e){ return null; }
 }
+/* ---------- Local storm reports ---------- */
+const REPORT_KINDS = {
+  tornado: {label:'Tornado',       color:'#ff2a2a', sym: d3.symbolTriangle, flip:true,  size:150},
+  funnel:  {label:'Funnel cloud',  color:'#ff9f9f', sym: d3.symbolTriangle, flip:true,  size:80},
+  hail:    {label:'Hail',          color:'#39d353', sym: d3.symbolCircle,   flip:false, size:70},
+  wind:    {label:'Wind / damage', color:'#3fa9ff', sym: d3.symbolSquare,   flip:false, size:70},
+  flood:   {label:'Flash flood',   color:'#00e0c0', sym: d3.symbolDiamond,  flip:false, size:70},
+  winter:  {label:'Snow / ice',    color:'#d9c6ff', sym: d3.symbolStar,     flip:false, size:70},
+  dust:    {label:'Dust storm',    color:'#d2a679', sym: d3.symbolWye,      flip:false, size:70}
+};
+function reportKind(t){
+  t = String(t || '').toUpperCase();
+  if (/FUNNEL|WALL CLOUD/.test(t)) return 'funnel';
+  if (/TORNADO|WATERSPOUT/.test(t)) return 'tornado';
+  if (/HAIL/.test(t)) return 'hail';
+  if (/TSTM WND|WND DMG|WIND GST|DOWNBURST|NON-TSTM WND/.test(t)) return 'wind';
+  if (/FLOOD/.test(t)) return 'flood';
+  if (/SNOW|BLIZZARD|ICE|SLEET|FREEZING/.test(t)) return 'winter';
+  if (/DUST/.test(t)) return 'dust';
+  return null;   // rain totals, temperatures and the like stay off the map
+}
+async function loadReports(){
+  try {
+    const r = await fetch(LSR_URL, {cache:'no-store'});
+    if (!r.ok) return;
+    const gj = await r.json();
+    const outlines = await loadCountyOutlines();
+    reports = (gj.features || []).map(f => {
+      const p = f.properties || {}, kind = reportKind(p.typetext);
+      const c = f.geometry && f.geometry.coordinates;
+      if (!kind || !Array.isArray(c)) return null;
+      // Which county (and so which market) the report sits in
+      const hit = outlines.find(o => c[0] >= o.bounds[0][0] && c[0] <= o.bounds[1][0] && c[1] >= o.bounds[0][1] && c[1] <= o.bounds[1][1] && d3.geoContains(o, c));
+      return {kind, lonlat: c, p, fips: hit ? norm(hit.id) : null};
+    }).filter(Boolean).sort((a, b) => Date.parse(b.p.valid) - Date.parse(a.p.valid));
+    paint();
+  } catch(e){ /* reports are a bonus layer; the map works without them */ }
+}
+function reportLine(rp){
+  const p = rp.p, k = REPORT_KINDS[rp.kind];
+  const has = p.magnitude != null && p.magnitude !== '' && +p.magnitude !== 0;
+  const mag = has ? ` ${p.magnitude}${/HAIL/i.test(p.typetext) ? '"' : /WND|GST/i.test(p.typetext) ? ' mph' : ''}` : '';
+  return {head: `${k.label}${mag}`, where: `${p.city || ''}${p.state ? ', ' + p.state : ''}`, when: `${sydFmt.format(new Date(p.valid))} Sydney, ${ago(p.valid)}`, src: p.source || '', remark: p.remark || ''};
+}
 async function loadCountyOutlines(){
   if (countyOutlines) return countyOutlines;
   try {
     const t = await (await fetch(COUNTY_LINES)).json();
-    countyOutlines = topojson.feature(t, t.objects.counties).features.map(f => ({geometry: f.geometry, bounds: d3.geoBounds(f)}));
+    countyOutlines = topojson.feature(t, t.objects.counties).features.map(f => ({type:'Feature', id: f.id, geometry: f.geometry, bounds: d3.geoBounds(f)}));
   } catch(e){ countyOutlines = []; }
   return countyOutlines;
 }
@@ -1338,6 +1423,16 @@ function watchHTML(name){
     `<a class="watch" href="${esc(st.url)}" target="_blank" rel="noopener" title="${/live|stream|watch/i.test(st.url) ? 'Live stream' : 'Station website'}">${esc(st.call)} <span class="net">${esc(st.networks.join('/'))}</span></a>`).join('')}</div>`;
 }
 
+function reportsHTML(id){
+  if (!showReports) return '';
+  const list = reports.filter(r => r.fips && countyToMarket.get(r.fips) === id);
+  if (!list.length) return '';
+  const nT = list.filter(r => r.kind === 'tornado').length;
+  return `<h3>Storm reports, last 3 hours${nT ? ` · ${nT} tornado${nT > 1 ? 'es' : ''}` : ''}</h3><ul class="rlist">${list.slice(0, 12).map(r => {
+    const l = reportLine(r);
+    return `<li><span class="k" style="color:${REPORT_KINDS[r.kind].color}">${esc(l.head)}</span><span>${esc(l.where)} <span class="m">· ${esc(ago(r.p.valid))}${l.src ? ' · ' + esc(l.src) : ''}</span></span></li>`;
+  }).join('')}</ul>${list.length > 12 ? `<p class="later">${list.length - 12} more on the map.</p>` : ''}`;
+}
 function spcHTML(id){
   if (outlookKey === 'off') return '';
   const o = OUTLOOKS[outlookKey], data = outlookData[outlookKey], kind = KINDS[o.kind];
@@ -1399,6 +1494,7 @@ function renderPanel(id){
     <p class="meta">${esc(metaBits.join(', '))}</p>
     ${picked && mode !== 'counties' ? `<p class="picked-note">You clicked ${esc(pickedName)}${countyVisible(picked).length ? `, under ${countyVisible(picked).length} ${countyVisible(picked).length === 1 ? 'alert' : 'alerts'}` : ', no alerts there at the levels shown'}.</p>` : ''}
     ${spcHTML(id)}
+    ${reportsHTML(id)}
     <h3>Active alerts</h3>
     ${warnings}
     ${hidden}
@@ -1461,6 +1557,13 @@ document.querySelector('.levels').addEventListener('click', e => {
   paint();
 });
 syncLevels();
+$('rep').setAttribute('aria-pressed', showReports);
+$('rep').addEventListener('click', () => {
+  showReports = !showReports;
+  $('rep').setAttribute('aria-pressed', showReports);
+  try { localStorage.setItem('dsm-reports', showReports ? 'on' : 'off'); } catch(e){}
+  paint();
+});
 
 function syncOutlook(){
   document.querySelectorAll('.outlook button[data-o]').forEach(b => b.setAttribute('aria-pressed', b.dataset.o === outlookKey));
@@ -1513,6 +1616,7 @@ $('zreset').addEventListener('click', () => svg.transition().call(zoom.transform
     setTimeout(async () => { await loadAlerts(); tick(); }, busy ? 60000 : REFRESH_MS);
   })();
   townsReady.then(() => loadAlerts());
+  loadReports(); setInterval(loadReports, 120000);
   refreshOutlook();
   radarSitesReady = loadRadarSites();
   setInterval(() => refreshOutlook(true), OUTLOOK_REFRESH_MS);
