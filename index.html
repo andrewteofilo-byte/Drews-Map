@@ -59,7 +59,7 @@ aside h2{font:600 17px/1.2 var(--cond);margin:14px 16px 8px;color:var(--muted)}
 .empty{margin:0 16px;color:var(--muted);font-size:14px}
 
 /* Map */
-.mapwrap{position:relative;min-height:0}
+.mapwrap{position:relative;min-height:0;overflow:hidden}
 #map{width:100%;height:100%;display:block;cursor:grab}
 #map:active{cursor:grabbing}
 .county{fill:var(--land);stroke:none}
@@ -108,6 +108,13 @@ aside h2{font:600 17px/1.2 var(--cond);margin:14px 16px 8px;color:var(--muted)}
 .poly.det-indicated{stroke-dasharray:4 3}
 .poly.det-confirmed{stroke-width:2.2}
 .poly.det-observed{stroke:#ffd400 !important;stroke-width:2.8}
+.caland{fill:var(--land);stroke:var(--state);stroke-width:.9;vector-effect:non-scaling-stroke;pointer-events:none}
+.capoly{fill-opacity:.42;stroke-width:1;vector-effect:non-scaling-stroke;cursor:pointer}
+.capoly:hover{fill-opacity:.65}
+.capoly.risk-orange{stroke:#ff8c00 !important;stroke-width:1.8}
+.capoly.risk-red{stroke:#ff2a2a !important;stroke-width:2.6}
+.mlist .risk{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:0}
+#ca[aria-pressed="true"]{background:var(--text);color:var(--sky);border-color:var(--text)}
 .rpt{stroke:#0b1626;stroke-width:1;vector-effect:non-scaling-stroke;cursor:pointer}
 .rpt:hover{stroke:#fff;stroke-width:2}
 .legend .sym{width:14px;height:14px;flex:none}
@@ -217,6 +224,7 @@ footer{padding:5px 18px;font-size:12px;color:var(--muted);border-top:1px solid v
     <button type="button" data-level="watch" aria-pressed="true">Watches</button>
     <button type="button" data-level="other" aria-pressed="false">Advisories</button>
     <button type="button" id="rep" aria-pressed="true" title="NWS local storm reports from the last 3 hours">Reports</button>
+    <button type="button" id="ca" aria-pressed="true" title="Environment Canada alerts">Canada</button>
   </div>
   <div class="outlook" role="group" aria-label="Outlook shaded on the map">
     <button type="button" data-o="off">Off</button>
@@ -251,6 +259,11 @@ footer{padding:5px 18px;font-size:12px;color:var(--muted);border-top:1px solid v
     </div>
     <h2 id="listhead">Markets under alerts</h2>
     <ul class="mlist" id="mlist"></ul>
+    <div id="cawrap">
+      <h2 id="cahead">Canada</h2>
+      <p class="tnote">Environment Canada alerts, most serious first. Red, orange and yellow are Canada's own impact levels. Zoom out on the map to see the whole country.</p>
+      <ul class="mlist" id="calist"></ul>
+    </div>
   </aside>
   <div class="mapwrap" id="mapwrap">
     <svg id="map" viewBox="0 0 975 610" preserveAspectRatio="xMidYMid meet" aria-label="Map of US television markets coloured by most serious active NWS alert"></svg>
@@ -268,7 +281,7 @@ footer{padding:5px 18px;font-size:12px;color:var(--muted);border-top:1px solid v
     </section>
   </div>
 </main>
-<footer id="foot">Alerts from the National Weather Service (api.weather.gov), refreshed every 2 minutes.</footer>
+<footer id="foot">Alerts from the National Weather Service (api.weather.gov), refreshed every 2 minutes. Canadian alerts from Environment and Climate Change Canada.</footer>
 
 <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
@@ -991,7 +1004,7 @@ async function loadAlerts(){
 
   $('updated').textContent = 'updated ' + sydFmt.format(new Date());
   $('foot').textContent = `Alerts from the National Weather Service (api.weather.gov), refreshed every minute during tornado warnings, otherwise every 2 minutes. ${used} ${used === 1 ? 'alert' : 'alerts'} placed` +
-    (unmatched ? `, ${unmatched} without a matching county (mostly marine and offshore zones).` : '.');
+    (unmatched ? `, ${unmatched} without a matching county (mostly marine and offshore zones).` : '.') + ' Canadian alerts from Environment and Climate Change Canada.';
   paint();
 }
 
@@ -1020,17 +1033,19 @@ function scoreTornadoes(features, replaced){
 /* ---------- Drawing ---------- */
 const svg = d3.select('#map');
 const root = svg.append('g');
+const gCAland = root.append('g');   // Canada's outline, behind everything
 const gCounties = root.append('g');
 const gSPC = root.append('g').attr('opacity', .5);
 const gCty = root.append('g');      // every county: shaded by its own alert, and what you click
 const gMarkets = root.append('g');  // market borders drawn over the counties
 const gStates = root.append('g');
+const gCA = root.append('g');       // Environment Canada alert regions
 const gPolys = root.append('g');
 const gReports = root.append('g');
 const path = d3.geoPath();
 // The county map is pre-projected with this projection, so warning shapes line up with it
 const polyPath = d3.geoPath(d3.geoAlbersUsa().scale(1300).translate([487.5, 305]));
-const zoom = d3.zoom().scaleExtent([1, 14]).on('zoom', e => {
+const zoom = d3.zoom().scaleExtent([.45, 14]).on('zoom', e => {
   root.attr('transform', e.transform);
   if (e.transform.k !== zoomK){ zoomK = e.transform.k; drawReports(); }   // keep report symbols the same size on screen
 });
@@ -1174,9 +1189,11 @@ function paint(){
     + (polygons.some(x => x.cls.detect && levels.has(x.cls.level)) ? `<div class="head">Tornado outlines</div><div><span class="ln d"></span>Rotation on radar</div><div><span class="ln"></span>Debris on radar</div><div><span class="ln o"></span>Seen (spotters, chasers, police)</div>` : '')
     + (showReports && reports.length ? `<div class="head">Storm reports, last 3 hours</div>` + Object.entries(REPORT_KINDS).filter(([k]) => reports.some(r => r.kind === k))
         .map(([k, v]) => `<div><svg class="sym" viewBox="-8 -8 16 16"><path d="${d3.symbol(v.sym, v.size * .9)()}" transform="${v.flip ? 'scale(1,-1)' : ''}" fill="${v.color}" stroke="#0b1626"/></svg>${esc(v.label)}<span class="c">${reports.filter(r => r.kind === k).length}</span></div>`).join('') : '')
-    + (spcRows ? `<div class="head">${esc(OUTLOOKS[outlookKey].short)}, markets</div>${spcRows}` : '');
+    + (spcRows ? `<div class="head">${esc(OUTLOOKS[outlookKey].short)}, markets</div>${spcRows}` : '')
+    + caLegendHTML();
+  paintCanada();
 
-  if (selected) renderPanel(selected);
+  if (selected && !String(selected).startsWith('ca:')) renderPanel(selected);
 }
 
 /* ---------- Radar snippets ---------- */
@@ -1533,6 +1550,190 @@ function closePanel(){
   paint();
 }
 
+
+/* ---------- Canada: Environment and Climate Change Canada alerts ---------- */
+// One feature per alert per forecast region; grouped back into one alert per issue.
+// Drawn with the same Albers projection as the US map but unclipped, so Canada sits in its real place to the north.
+const CA_URL   = 'https://api.weather.gc.ca/collections/weather-alerts/items?f=json&lang=en&limit=10000';
+const CA_ATLAS = 'https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json';
+const CA_REFRESH_MS = 120000;
+const caPath = d3.geoPath(d3.geoAlbers().scale(1300).translate([487.5, 305]));
+// ECCC hazards with no NWS twin, coloured like their nearest US cousin
+const CA_COLORS = {
+  'Snowfall Warning':'#8a2be2', 'Freezing Rain Warning':'#8b008b', 'Rainfall Warning':'#00c060', 'Wind Warning':'#daa520',
+  'Arctic Outflow Warning':'#0000ff', 'Heat Warning':'#c71585', 'Fog Advisory':'#708090', 'Weather Advisory':'#8fa8a0',
+  'Freezing Drizzle Advisory':'#9370db', 'Blowing Snow Advisory':'#add8e6', 'Snowfall Watch':'#4682b4', 'Freezing Rain Watch':'#4682b4',
+  'Rainfall Watch':'#2e8b57', 'Wind Watch':'#b8b880', 'Extreme Cold Watch':'#5f9ea0'
+};
+const RISK = {red:{label:'Red', color:'#e0201e', p:.5}, orange:{label:'Orange', color:'#ff8c00', p:.25}, yellow:{label:'Yellow', color:'#ffd400', p:0}};
+let caAlerts = [];          // [{key, cls, risk, regions:[{name, geometry}], provinces, p}]
+let showCanada = true;
+try { showCanada = localStorage.getItem('dsm-canada') !== 'off'; } catch(e){}
+let caLand = null, caFailed = false, caLoaded = false;
+
+function titleCase(s){ return String(s || '').replace(/\b[a-z]/g, c => c.toUpperCase()); }
+function classifyCA(p){
+  const event = titleCase(p.alert_name_en || p.alert_short_name_en || 'Alert');
+  const type = String(p.alert_type || '').toLowerCase();
+  const level = type === 'warning' ? 'warning' : type === 'watch' ? 'watch' : 'other';
+  const info = {...hazardInfo(event)};
+  if (!PRIORITY.has(event) && CA_COLORS[event]) info.color = CA_COLORS[event];
+  const risk = RISK[String(p.risk_colour_en || '').toLowerCase()] || null;
+  if (risk) info.p -= risk.p;
+  const tags = risk ? [risk.label] : [];
+  return {event, tags, level, key: event, tier: risk ? ({Red:2, Orange:1, Yellow:0})[risk.label] : 0, detect: null, risk, ...info};
+}
+// ECCC's own style of title: "Orange Warning – Blizzard"
+function caTitle(a){
+  const type = titleCase(a.p.alert_type || '');
+  const hazard = a.cls.event.replace(new RegExp('\\s*' + type + '$', 'i'), '') || a.cls.event;
+  return a.cls.risk ? `${a.cls.risk.label} ${type} – ${hazard}` : a.cls.event;
+}
+
+async function loadCanadaLand(){
+  if (caLand) return;
+  try {
+    const w = await (await fetch(CA_ATLAS)).json();
+    const geoms = w.objects.countries.geometries.filter(g => g.id === '124');
+    caLand = topojson.feature(w, {type:'GeometryCollection', geometries: geoms});
+  } catch(e){ caLand = null; }
+}
+
+async function loadCanada(){
+  if (!showCanada) return;
+  let data;
+  try {
+    const r = await fetch(CA_URL, {headers:{Accept:'application/geo+json'}, cache:'no-store'});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    data = await r.json();
+    caFailed = false;
+  } catch(e){
+    caFailed = true;
+    paint();
+    return;
+  }
+  const now = Date.now(), groups = new Map();
+  for (const f of data.features || []){
+    const p = f.properties || {};
+    if (/ended|cancel|expired/i.test(p.status_en || '')) continue;
+    if (Date.parse(p.expiration_datetime || p.event_end_datetime) < now) continue;
+    // Same hazard, same issue time, same text = one alert covering several regions
+    const key = [p.alert_code || p.alert_name_en, p.publication_datetime, String(p.alert_text_en || '').slice(0, 160)].join('|');
+    if (!groups.has(key)) groups.set(key, {key, p, cls: classifyCA(p), regions: [], provinces: new Set()});
+    const g = groups.get(key);
+    if (p.province) g.provinces.add(p.province);
+    if (f.geometry && /Polygon/.test(f.geometry.type)) g.regions.push({name: p.feature_name_en || '', geometry: rewind(f.geometry)});
+    else if (p.feature_name_en) g.regions.push({name: p.feature_name_en, geometry: null});
+  }
+  caAlerts = [...groups.values()].sort((a, b) => a.cls.p - b.cls.p || Date.parse(b.p.publication_datetime) - Date.parse(a.p.publication_datetime));
+  caLoaded = true;
+  paint();
+  if (selected && String(selected).startsWith('ca:')) renderCAPanel(selected.slice(3));
+}
+
+function caVisible(){ return showCanada ? caAlerts.filter(a => levels.has(a.cls.level)) : []; }
+function caPlace(a){
+  const names = [...new Set(a.regions.map(r => r.name).filter(Boolean))];
+  return {first: names[0] || 'Canada', more: Math.max(0, names.length - 1), names};
+}
+
+function paintCanada(){
+  gCAland.selectAll('path').data(showCanada && caLand ? caLand.features : []).join('path').attr('class','caland').attr('d', caPath);
+  const shapes = [];
+  const vis = caVisible();
+  for (const a of [...vis].reverse()) for (const r of a.regions) if (r.geometry) shapes.push({a, r});   // most serious drawn last
+  const tip = $('tip'), wrap = $('mapwrap');
+  gCA.selectAll('path').data(shapes).join('path')
+    .attr('class', d => 'capoly' + (d.a.cls.risk ? ' risk-' + d.a.cls.risk.label.toLowerCase() : ''))
+    .attr('d', d => caPath(d.r.geometry))
+    .style('fill', d => d.a.cls.color).style('stroke', d => d.a.cls.color)
+    .on('click', (e, d) => { e.stopPropagation(); selectCA(d.a.key, false); })
+    .on('mousemove', (e, d) => {
+      tip.innerHTML = `<b>${esc(d.r.name)}</b>${esc(caTitle(d.a))}${d.a.p.province ? ' · ' + esc([...d.a.provinces].join(', ')) : ''}`;
+      const rc = wrap.getBoundingClientRect();
+      tip.style.display = 'block';
+      tip.style.left = Math.min(e.clientX - rc.left + 14, rc.width - 250) + 'px';
+      tip.style.top = (e.clientY - rc.top + 14) + 'px';
+    })
+    .on('mouseleave', () => { tip.style.display = 'none'; });
+
+  $('cawrap').hidden = !showCanada;
+  if (!showCanada) return;
+  const sel = selected && String(selected).startsWith('ca:') ? selected.slice(3) : null;
+  $('cahead').textContent = vis.length ? `Canada (${vis.length})` : 'Canada';
+  $('calist').innerHTML = caFailed ? `<li class="empty">Couldn't reach Environment Canada. Trying again in 2 minutes.</li>`
+    : !caLoaded ? `<li class="empty">Loading Canadian alerts…</li>`
+    : vis.length ? vis.map(a => {
+      const pl = caPlace(a);
+      const prov = [...a.provinces].join(', ');
+      return `<li><button type="button" data-ca="${esc(a.key)}" aria-current="${a.key === sel}">
+        <span class="bar" style="background:${a.cls.color}"></span>
+        <span><span class="nm">${esc(pl.first)}${pl.more ? ` +${pl.more}` : ''}${prov ? `, ${esc(prov)}` : ''}</span><span class="ev">${a.cls.risk ? `<span class="risk" style="background:${a.cls.risk.color}"></span>` : ''}${esc(caTitle(a))}</span></span>
+        <span class="n">${pl.names.length}</span></button></li>`;
+    }).join('') : `<li class="empty">No Canadian alerts at the levels selected right now.</li>`;
+}
+
+function caLegendHTML(){
+  const vis = caVisible();
+  if (!vis.length) return '';
+  const counts = new Map();
+  for (const a of vis) counts.set(a.cls.key, {color: a.cls.color, p: a.cls.p, n: (counts.get(a.cls.key)?.n || 0) + 1});
+  return `<div class="head">Canada</div>` + [...counts].sort((a, b) => a[1].p - b[1].p)
+    .map(([ev, v]) => `<div><span class="swatch" style="background:${v.color}"></span>${esc(ev)}<span class="c">${v.n}</span></div>`).join('');
+}
+
+function renderCAPanel(key){
+  const a = caAlerts.find(x => x.key === key);
+  if (!a){ $('pbody').innerHTML = `<h2>Canada</h2><p class="later">This alert has ended or been replaced.</p>`; return; }
+  const p = a.p, pl = caPlace(a);
+  const end = p.expiration_datetime || p.event_end_datetime;
+  const left = end ? Math.round((Date.parse(end) - Date.now()) / 60000) : null;
+  const leftWords = left == null ? '' : left >= 120 ? `${Math.round(left / 60)} hours left` : `${Math.max(0, left)} min left`;
+  const extra = [p.confidence_en && `Confidence: ${p.confidence_en}`, p.impact_en && `Impact: ${p.impact_en}`].filter(Boolean).join(' · ');
+  $('pbody').innerHTML = `
+    <h2>${esc(caTitle(a))}</h2>
+    <p class="meta">${esc([...a.provinces].join(', ') || 'Canada')}, ${pl.names.length} ${pl.names.length === 1 ? 'region' : 'regions'} · Environment Canada</p>
+    <div class="warn" style="border-color:${a.cls.color}">
+      <div class="ev">${esc(a.cls.event)}${a.cls.risk ? `<span class="tag" style="background:${a.cls.risk.color};color:#13233a">${esc(a.cls.risk.label)}</span>` : ''}</div>
+      ${end ? `<p class="when">Until ${esc(sydDayFmt.format(new Date(end)))} Sydney${leftWords ? ', ' + esc(leftWords) : ''}</p>` : ''}
+      ${p.publication_datetime ? `<p class="issued">Issued ${esc(ago(p.publication_datetime))}</p>` : ''}
+      ${extra ? `<p class="small">${esc(extra)}</p>` : ''}
+      <p class="small">${esc(pl.names.join(' · '))}</p>
+      ${p.alert_text_en ? `<details open><summary>Full text</summary><pre>${esc(p.alert_text_en)}</pre></details>` : ''}
+    </div>`;
+}
+
+function selectCA(key, zoomTo){
+  selected = 'ca:' + key;
+  pickedCounty = null;
+  $('panel').classList.add('open');
+  renderCAPanel(key);
+  paint();
+  const a = caAlerts.find(x => x.key === key);
+  const geoms = a ? a.regions.filter(r => r.geometry).map(r => ({type:'Feature', geometry:r.geometry})) : [];
+  if (zoomTo && geoms.length){
+    const [[x0,y0],[x1,y1]] = caPath.bounds({type:'FeatureCollection', features:geoms});
+    const k = Math.max(.5, Math.min(10, 0.6 / Math.max((x1-x0)/975, (y1-y0)/610)));
+    const wrap = $('mapwrap').getBoundingClientRect(), pr = $('panel').getBoundingClientRect();
+    const wide = innerWidth > 760;
+    const cx = wide ? 975 * (1 - Math.min(pr.width / wrap.width, .6)) / 2 : 975 / 2;
+    const cy = wide ? 610 / 2 : 610 * (1 - Math.min(pr.height / wrap.height, .7)) / 2;
+    svg.transition().duration(matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 600)
+      .call(zoom.transform, d3.zoomIdentity.translate(cx, cy).scale(k * (wide ? .75 : .6)).translate(-(x0+x1)/2, -(y0+y1)/2));
+  }
+}
+
+$('calist').addEventListener('click', e => { const b = e.target.closest('button[data-ca]'); if (b) selectCA(b.dataset.ca, true); });
+$('ca').setAttribute('aria-pressed', showCanada);
+$('ca').addEventListener('click', async () => {
+  showCanada = !showCanada;
+  $('ca').setAttribute('aria-pressed', showCanada);
+  try { localStorage.setItem('dsm-canada', showCanada ? 'on' : 'off'); } catch(e){}
+  if (!showCanada && selected && String(selected).startsWith('ca:')) closePanel();
+  paint();
+  if (showCanada){ await loadCanadaLand(); await loadCanada(); }
+});
+
 /* ---------- Wiring ---------- */
 $('mlist').addEventListener('click', e => { const b = e.target.closest('button[data-id]'); if (b){ pickedCounty = null; select(b.dataset.id, true); } });
 $('close').addEventListener('click', closePanel);
@@ -1550,7 +1751,7 @@ $('pbody').addEventListener('click', e => {
   if (b){ pickedCounty = null; select(b.dataset.market, true); }
 });
 function syncLevels(){
-  document.querySelectorAll('.levels button').forEach(b => b.setAttribute('aria-pressed', levels.has(b.dataset.level)));
+  document.querySelectorAll('.levels button[data-level]').forEach(b => b.setAttribute('aria-pressed', levels.has(b.dataset.level)));   // not Reports or Canada
 }
 document.querySelector('.levels').addEventListener('click', e => {
   const b = e.target.closest('button[data-level]');
@@ -1622,6 +1823,7 @@ $('zreset').addEventListener('click', () => svg.transition().call(zoom.transform
   })();
   townsReady.then(() => loadAlerts());
   loadReports(); setInterval(loadReports, 120000);
+  loadCanadaLand().then(() => loadCanada()); setInterval(loadCanada, CA_REFRESH_MS);
   refreshOutlook();
   radarSitesReady = loadRadarSites();
   setInterval(() => refreshOutlook(true), OUTLOOK_REFRESH_MS);
