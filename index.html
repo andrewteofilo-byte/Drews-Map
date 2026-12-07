@@ -150,6 +150,7 @@ aside h2{font:600 17px/1.2 var(--cond);margin:14px 16px 8px;color:var(--muted)}
 
 /* Warnings ranked by watchability */
 .tlist{list-style:none;margin:0;padding:0 8px 8px}
+.tlist .grp{font:600 14px/1 var(--cond);color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:10px 8px 4px}
 .tlist button{display:grid;grid-template-columns:44px 1fr;gap:10px;align-items:center;width:100%;text-align:left;background:transparent;border:0;border-radius:4px;padding:7px 8px;cursor:pointer}
 .tlist button:hover{background:var(--panel)}
 .tlist .sc{font:700 24px/1 var(--cond);text-align:center;border-radius:4px;padding:6px 0;color:#fff}
@@ -245,7 +246,7 @@ footer{padding:5px 18px;font-size:12px;color:var(--muted);border-top:1px solid v
   <aside aria-label="Markets with active alerts">
     <div id="twrap" hidden>
       <h2>Warnings by watchability</h2>
-      <p class="tnote">Tornadoes, severe storms, flash floods, blizzards, snow squalls, ice storms, dust storms and more. Score out of 100: threat, people in the warning and the storm's path, market size, time left. Top 20.</p>
+      <p class="tnote">Tornado warnings first, then severe storms, flash floods, blizzards, snow squalls, ice storms, dust storms and more. Score out of 100: threat, people in the warning and the storm's path, market size, time left. Top 20.</p>
       <ol class="tlist" id="tlist"></ol>
     </div>
     <h2 id="listhead">Markets under alerts</h2>
@@ -784,7 +785,7 @@ const WATCH_EVENTS = {
 function tornadoThreat(p, cls, txt, why){
   const params = p.parameters || {};
   const src = (/SOURCE\.\.\.([^\n]*?)(?:\.|\n|$)/i.exec(txt) || [])[1] || '';
-  let t = 12;   // radar-indicated rotation
+  let t = 20;   // radar-indicated rotation: a tornado warning starts well above an ordinary flood or storm
   if (/chaser|spotter|law enforcement|emergency management|public|broadcast media|trained/i.test(src)){ t += 16; why.push('Eyes on it (' + src.trim().toLowerCase().replace(/ confirmed tornado/, '') + ')'); }
   else if (cls.detect === 'confirmed'){ t += 14; why.push('Debris on radar'); }
   else if (cls.detect === 'observed'){ t += 12; why.push('Observed'); }
@@ -1010,7 +1011,9 @@ function scoreTornadoes(features, replaced){
     scores.set(p.id, w);
     list.push({p, cls, mkts, fips, w});
   }
-  ranked = list.sort((a, b) => b.w.score - a.w.score);
+  // Tornado warnings always come first, then everything else; each group by score
+  const isTor = x => /^Tornado (Warning|Emergency)$/.test(x.cls.event);
+  ranked = list.sort((a, b) => isTor(b) - isTor(a) || b.w.score - a.w.score);
   scoreById = scores;
 }
 
@@ -1137,12 +1140,14 @@ function paint(){
   // Warnings by watchability
   const showT = levels.has('warning') && ranked.length;
   $('twrap').hidden = !showT;
-  if (showT) $('tlist').innerHTML = ranked.slice(0, 20).map((t, i) => {
+  const nTor = ranked.filter(x => /^Tornado (Warning|Emergency)$/.test(x.cls.event)).length;
+  if (showT) $('tlist').innerHTML = ranked.slice(0, Math.max(20, nTor + 8)).map((t, i) => {
     const w = t.w, m = markets.get(t.mkts[0]);
     const place = w.next && w.next.t === w.biggest ? `${w.biggest[0]}, ${w.biggest[1]} in ~${Math.max(1, Math.round(w.next.min))} min`
       : w.biggest ? `${w.biggest[0]}, ${w.biggest[1]}` : (t.fips.length ? `${countyName.get(t.fips[0]) || t.fips[0]} County` : t.p.areaDesc);
     const mins = Math.round(w.left);
-    return `<li><button type="button" data-t="${i}">
+    const head = nTor && i === 0 ? `<li class="grp">Tornado warnings (${nTor})</li>` : nTor && i === nTor ? `<li class="grp">Other warnings</li>` : '';
+    return `${head}<li><button type="button" data-t="${i}">
       <span class="sc" style="background:${scoreColor(w.score)}">${w.score}</span>
       <span><span class="nm">${esc(place)}${badges(t.p).map(b => `<span class="badge${b === 'Upgraded' ? ' up' : ''}">${b}</span>`).join('')}</span><span class="ev">${esc(displayName(m?.name || ''))}${t.mkts.length > 1 ? ` +${t.mkts.length - 1}` : ''} · ${esc(shortEvent(t.cls))} · ${mins} min left</span></span>
     </button></li>`;
