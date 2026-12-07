@@ -48,6 +48,10 @@
   .leaflet-container { background:#0b0e13; }
   .storm-icon { background:none; border:none; }
   .alert-pop b { display:block; margin-bottom:2px; }
+  .alert-pop .desc { max-height:140px; overflow:auto; margin:4px 0; font-size:12px; color:#333; white-space:pre-wrap; }
+  .alert-pop .tr-row { margin-top:6px; display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+  .alert-pop button.tr-btn { background:#1f6feb; color:#fff; border:0; border-radius:5px; padding:4px 9px; font-size:12px; cursor:pointer; }
+  .alert-pop .tr-note { font-size:11px; color:#666; }
   .credit { font-size:11px; color:var(--muted); }
   .credit a { color:var(--muted); }
   @media (max-width: 760px) { #app { flex-direction:column; } #side { width:100%; height:50%; border-left:none; border-top:1px solid var(--line); } }
@@ -178,7 +182,7 @@ setBasemap(BASE_ID);
 
 const alertLayer = L.geoJSON(null, {
   style: f => ({ color: alertColour(f.properties), weight: 2, fillOpacity: 0.12 }),
-  onEachFeature: (f, l) => l.bindPopup(alertPopup(f.properties))
+  onEachFeature: (f, l) => l.bindPopup(() => alertPopup(f.properties), { maxWidth: 320 })
 }).addTo(map);
 const cellLayer = L.layerGroup().addTo(map);
 const lightningLayer = L.layerGroup().addTo(map);
@@ -257,10 +261,60 @@ function alertColour(p) {
   return "#58a6ff";
 }
 function esc(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
-function alertPopup(p) {
-  const exp = p.expires ? new Date(p.expires).toLocaleString("en-AU", { timeZone: "Australia/Sydney", weekday: "short", hour: "numeric", minute: "2-digit" }) : "";
-  return `<div class="alert-pop"><b>${esc(p.title)}</b>${esc(p.regions || "").slice(0, 300)}<br>${exp ? "Until " + exp + " Sydney<br>" : ""}${p.uri ? `<a href="${esc(p.uri)}" target="_blank" rel="noopener">Full text</a>` : ""}</div>`;
+/* ---------- translating warnings ---------- */
+const ALERT_REG = [], TR_CACHE = new Map();
+let AUTO_TR = false; try { AUTO_TR = localStorage.getItem("wr_autotr") === "1"; } catch (e) {}
+async function translate(text) {
+  text = (text || "").trim(); if (!text) return { text: "", lang: "" };
+  if (TR_CACHE.has(text)) return TR_CACHE.get(text);
+  const r = await fetch("https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=en&dt=t&q=" + encodeURIComponent(text.slice(0, 1800)));
+  if (!r.ok) throw new Error("translate " + r.status);
+  const j = await r.json();
+  const out = { text: (j[0] || []).map(x => x[0]).join(""), lang: j[2] || "" };
+  TR_CACHE.set(text, out); return out;
 }
+const langName = code => { try { return new Intl.DisplayNames(["en"], { type: "language" }).of(code); } catch (e) { return code; } };
+function alertBody(p, t) {
+  const exp = p.expires ? new Date(p.expires).toLocaleString("en-AU", { timeZone: "Australia/Sydney", weekday: "short", hour: "numeric", minute: "2-digit" }) : "";
+  const title = t ? t.title : p.title, regions = t ? t.regions : (p.regions || ""), desc = t ? t.desc : (p.description || "");
+  return `<b>${esc(title)}</b>${esc(regions).slice(0, 300)}<br>${exp ? "Until " + exp + " Sydney<br>" : ""}${desc ? `<div class="desc">${esc(desc.slice(0, 1500))}</div>` : ""}${p.uri ? `<a href="${esc(p.uri)}" target="_blank" rel="noopener">Full text</a>` : ""}`;
+}
+function alertPopup(p) {
+  const id = ALERT_REG.push(p) - 1;
+  if (AUTO_TR) setTimeout(() => doTranslate(id), 200);
+  return `<div class="alert-pop" id="ap${id}"><div class="ab">${alertBody(p)}</div>
+    <div class="tr-row"><button class="tr-btn" data-id="${id}">Translate to English</button>
+    <label class="tr-note"><input type="checkbox" class="tr-auto" ${AUTO_TR ? "checked" : ""}> Always</label></div></div>`;
+}
+async function doTranslate(id) {
+  const box = document.getElementById("ap" + id); if (!box) return;
+  const p = ALERT_REG[id], btn = box.querySelector(".tr-btn"), row = box.querySelector(".tr-row");
+  if (btn) { btn.disabled = true; btn.textContent = "Translating…"; }
+  try {
+    const [a, b, c] = await Promise.all([translate(p.title), translate(p.regions), translate((p.description || "").slice(0, 1500))]);
+    if (a.lang === "en" && (!c.text || c.lang === "en")) { row.innerHTML = `<span class="tr-note">Already in English</span>`; return; }
+    box.querySelector(".ab").innerHTML = alertBody(p, { title: a.text, regions: b.text, desc: c.text });
+    row.innerHTML = `<span class="tr-note">Translated from ${esc(langName(a.lang || c.lang))} by Google Translate · <a href="#" class="tr-orig" data-id="${id}">Show original</a></span>`;
+  } catch (e) {
+    const q = encodeURIComponent([p.title, p.regions, p.description].filter(Boolean).join("\n\n").slice(0, 4000));
+    row.innerHTML = `<span class="tr-note">Couldn't translate here. <a href="https://translate.google.com/?sl=auto&tl=en&text=${q}" target="_blank" rel="noopener">Open in Google Translate</a></span>`;
+  }
+}
+document.addEventListener("click", e => {
+  const t = e.target;
+  if (t.classList && t.classList.contains("tr-btn")) { e.preventDefault(); doTranslate(+t.dataset.id); }
+  if (t.classList && t.classList.contains("tr-orig")) {
+    e.preventDefault(); const id = +t.dataset.id, box = document.getElementById("ap" + id);
+    box.querySelector(".ab").innerHTML = alertBody(ALERT_REG[id]);
+    box.querySelector(".tr-row").innerHTML = `<button class="tr-btn" data-id="${id}">Translate to English</button>`;
+  }
+});
+document.addEventListener("change", e => {
+  if (e.target.classList && e.target.classList.contains("tr-auto")) {
+    AUTO_TR = e.target.checked; try { localStorage.setItem("wr_autotr", AUTO_TR ? "1" : "0"); } catch (x) {}
+    if (AUTO_TR) { const box = e.target.closest(".alert-pop"); if (box) doTranslate(+box.id.slice(2)); }
+  }
+});
 async function loadAlerts() {
   alertLayer.clearLayers(); alerts = [];
   if (!$("showAlerts").checked) return;
