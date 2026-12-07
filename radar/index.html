@@ -32,8 +32,9 @@
   #frameTime { font-variant-numeric:tabular-nums; font-size:13px; }
   #slider { flex:1; min-width:120px; }
   #side { overflow-y:auto; -webkit-overflow-scrolling:touch; }
-  #spots { max-height:34vh; min-height:120px; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; border-bottom:1px solid var(--line); flex-shrink:0; }
-  #list { flex:1 0 auto; min-height:160px; overflow:auto; padding:4px 0; }
+  #spots { border-bottom:1px solid var(--line); flex-shrink:0; }
+  #list { flex-shrink:0; padding:4px 0; }
+  #side > * { flex-shrink:0; }
   .cell { padding:8px 14px; border-bottom:1px solid #1f252e; cursor:pointer; display:flex; gap:10px; align-items:flex-start; }
   .cell:hover { background:#1c222b; }
   .badge { min-width:46px; text-align:center; border-radius:5px; padding:2px 4px; font-weight:700; font-size:12px; color:#0d1117; }
