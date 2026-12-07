@@ -114,7 +114,15 @@ aside h2{font:600 17px/1.2 var(--cond);margin:14px 16px 8px;color:var(--muted)}
 .capoly.risk-orange{stroke:#ff8c00 !important;stroke-width:1.8}
 .capoly.risk-red{stroke:#ff2a2a !important;stroke-width:2.6}
 .mlist .risk{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:0}
-#ca[aria-pressed="true"]{background:var(--text);color:var(--sky);border-color:var(--text)}
+.md{fill:none;stroke-width:2;stroke-dasharray:6 4;vector-effect:non-scaling-stroke;cursor:pointer;pointer-events:visibleStroke}
+.md:hover{stroke-width:3.5}
+.fire{fill:#ff5a1f;fill-opacity:.7;stroke:#ffb08a;stroke-width:.8;vector-effect:non-scaling-stroke;pointer-events:none}
+.firem{fill:#ff5a1f;stroke:#2a0f00;stroke-width:1;vector-effect:non-scaling-stroke;cursor:pointer}
+.firem:hover{stroke:#fff;stroke-width:2}
+.ln.md{border-top:2px dashed;width:22px;height:0;flex:none;background:none}
+.panel a{color:#7fc4ff}
+pre.mdtext{white-space:pre-wrap;font-size:12.5px;line-height:1.4;background:var(--sky);padding:10px;border-radius:4px;max-height:50vh;overflow:auto}
+#mdt[aria-pressed="true"],#firet[aria-pressed="true"],#ca[aria-pressed="true"]{background:var(--text);color:var(--sky);border-color:var(--text)}
 .rpt{stroke:#0b1626;stroke-width:1;vector-effect:non-scaling-stroke;cursor:pointer}
 .rpt:hover{stroke:#fff;stroke-width:2}
 .legend .sym{width:14px;height:14px;flex:none}
@@ -130,6 +138,7 @@ aside h2{font:600 17px/1.2 var(--cond);margin:14px 16px 8px;color:var(--muted)}
 .legend .ln{width:18px;height:0;border-top:2px solid #fff;flex:none}
 .legend .ln.d{border-top-style:dashed}
 .legend .ln.o{border-top:3px solid #ffd400}
+.legend .ln.md{border-top:2px dashed;width:22px}
 .warn .issued{color:var(--muted)}
 .warn .also{font-size:13px;color:var(--muted);margin-top:4px}
 .mlink{background:none;border:0;padding:0;color:var(--text);text-decoration:underline;cursor:pointer;font:inherit}
@@ -225,6 +234,8 @@ footer{padding:5px 18px;font-size:12px;color:var(--muted);border-top:1px solid v
     <button type="button" data-level="other" aria-pressed="false">Advisories</button>
     <button type="button" id="rep" aria-pressed="true" title="NWS local storm reports from the last 3 hours">Reports</button>
     <button type="button" id="ca" aria-pressed="true" title="Environment Canada alerts">Canada</button>
+    <button type="button" id="mdt" aria-pressed="true" title="SPC mesoscale discussions: where a watch may be coming">MDs</button>
+    <button type="button" id="firet" aria-pressed="true" title="Active wildfire perimeters (NIFC)">Fires</button>
   </div>
   <div class="outlook" role="group" aria-label="Outlook shaded on the map">
     <button type="button" data-o="off">Off</button>
@@ -257,12 +268,22 @@ footer{padding:5px 18px;font-size:12px;color:var(--muted);border-top:1px solid v
       <p class="tnote">Tornado warnings first, then severe storms, flash floods, blizzards, snow squalls, ice storms, dust storms and more, from the US and Canada. Score out of 100: threat, people in the warning and the storm's path, market size, time left. Top 20.</p>
       <ol class="tlist" id="tlist"></ol>
     </div>
+    <div id="mdwrap">
+      <h2 id="mdhead">SPC mesoscale discussions</h2>
+      <p class="tnote">Where the Storm Prediction Center is watching for a new watch, highest chance first.</p>
+      <ul class="mlist" id="mdlist"></ul>
+    </div>
     <h2 id="listhead">Markets under alerts</h2>
     <ul class="mlist" id="mlist"></ul>
     <div id="cawrap">
       <h2 id="cahead">Canada</h2>
       <p class="tnote">Environment Canada alerts, most serious first. Red, orange and yellow are Canada's own impact levels. Zoom out on the map to see the whole country.</p>
       <ul class="mlist" id="calist"></ul>
+    </div>
+    <div id="firewrap">
+      <h2 id="firehead">Wildfires</h2>
+      <p class="tnote">Active wildfire perimeters from the National Interagency Fire Center, biggest first (top 12).</p>
+      <ul class="mlist" id="firelist"></ul>
     </div>
   </aside>
   <div class="mapwrap" id="mapwrap">
@@ -1041,14 +1062,17 @@ const gCty = root.append('g');      // every county: shaded by its own alert, an
 const gMarkets = root.append('g');  // market borders drawn over the counties
 const gStates = root.append('g');
 const gCA = root.append('g');       // Environment Canada alert regions
+const gFire = root.append('g');     // wildfire perimeters
+const gMD = root.append('g');       // SPC mesoscale discussion outlines
 const gPolys = root.append('g');
 const gReports = root.append('g');
+const gFireM = root.append('g');    // fire markers, so small fires show at the national view
 const path = d3.geoPath();
 // The county map is pre-projected with this projection, so warning shapes line up with it
 const polyPath = d3.geoPath(d3.geoAlbersUsa().scale(1300).translate([487.5, 305]));
 const zoom = d3.zoom().scaleExtent([.45, 14]).on('zoom', e => {
   root.attr('transform', e.transform);
-  if (e.transform.k !== zoomK){ zoomK = e.transform.k; drawReports(); }   // keep report symbols the same size on screen
+  if (e.transform.k !== zoomK){ zoomK = e.transform.k; drawReports(); if (typeof paintExtras === 'function') paintExtras(); }   // keep report symbols the same size on screen
 });
 svg.call(zoom).on('dblclick.zoom', null);
 
@@ -1202,10 +1226,11 @@ function paint(){
     + (showReports && reports.length ? `<div class="head">Storm reports, last 3 hours</div>` + Object.entries(REPORT_KINDS).filter(([k]) => reports.some(r => r.kind === k))
         .map(([k, v]) => `<div><svg class="sym" viewBox="-8 -8 16 16"><path d="${d3.symbol(v.sym, v.size * .9)()}" transform="${v.flip ? 'scale(1,-1)' : ''}" fill="${v.color}" stroke="#0b1626"/></svg>${esc(v.label)}<span class="c">${reports.filter(r => r.kind === k).length}</span></div>`).join('') : '')
     + (spcRows ? `<div class="head">${esc(OUTLOOKS[outlookKey].short)}, markets</div>${spcRows}` : '')
-    + caLegendHTML();
+    + caLegendHTML() + extrasLegendHTML();
   paintCanada();
+  paintExtras();
 
-  if (selected && !String(selected).startsWith('ca:')) renderPanel(selected);
+  if (selected && !/^(ca|md|fire):/.test(String(selected))) renderPanel(selected);
 }
 
 /* ---------- Radar snippets ---------- */
@@ -1528,6 +1553,7 @@ function renderPanel(id){
     <p class="meta">${esc(metaBits.join(', '))}</p>
     ${picked && mode !== 'counties' ? `<p class="picked-note">You clicked ${esc(pickedName)}${countyVisible(picked).length ? `, under ${countyVisible(picked).length} ${countyVisible(picked).length === 1 ? 'alert' : 'alerts'}` : ', no alerts there at the levels shown'}.</p>` : ''}
     ${spcHTML(id)}
+    ${mdHTML(id)}
     ${reportsHTML(id)}
     <h3>Active alerts</h3>
     ${warnings}
@@ -1809,6 +1835,192 @@ function scoreCanada(){
   }
 }
 
+/* ---------- SPC mesoscale discussions and wildfire perimeters ---------- */
+const MD_URL   = 'https://mesonet.agron.iastate.edu/api/1/nws/spc_mcd.geojson';   // active MDs, with watch chance and "concerning" line
+const MD_TEXT  = 'https://mesonet.agron.iastate.edu/api/1/nwstext/';
+const FIRE_URL = 'https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/WFIGS_Interagency_Perimeters_Current/FeatureServer/0/query'
+  + '?where=' + encodeURIComponent("attr_IncidentTypeCategory='WF'")
+  + '&outFields=poly_IncidentName,attr_IncidentName,poly_GISAcres,attr_IncidentSize,attr_PercentContained,attr_FireDiscoveryDateTime,attr_POOState,attr_POOCounty,poly_DateCurrent'
+  + '&outSR=4326&geometryPrecision=4&maxAllowableOffset=0.001&f=geojson';
+let mds = [], mdFailed = false, mdLoaded = false;   // [{num, year, pid, issue, expire, conf, concern, geometry, rings, mkts}]
+let fires = [], fireFailed = false, fireLoaded = false;   // [{id, name, acres, pct, found, updated, state, county, geometry, c:[lon,lat], mkt}]
+let showMD = true, showFires = true;
+try { showMD = localStorage.getItem('dsm-md') !== 'off'; showFires = localStorage.getItem('dsm-fires') !== 'off'; } catch(e){}
+const mdText = new Map();   // product id -> text, fetched when a panel opens
+
+function mdColor(m){ return m.conf >= 80 ? '#ff3b3b' : m.conf >= 40 ? '#ffb000' : '#4fc3ff'; }
+function mdWords(m){
+  const c = m.conf != null ? `${Math.round(m.conf)}% chance of a watch` : '';
+  return [String(m.concern || '').replace(/^\.+|\.+$/g, '').replace(/\.\.\./g, ' · ').toLowerCase().replace(/^\w/, x => x.toUpperCase()), c].filter(Boolean).join(' · ');
+}
+function marketsIn(rings){
+  const out = [];
+  for (const [id, m] of markets){
+    if (m.fips.some(f => { const c = countyCentroids.get(f); return c && rings.some(pr => inRings(c, pr)); })) out.push(id);
+  }
+  return out.sort((a, b) => (markets.get(a).rank ?? 999) - (markets.get(b).rank ?? 999));
+}
+async function loadMDs(){
+  if (!showMD) return;
+  try {
+    const r = await fetch(MD_URL, {cache:'no-store'});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const gj = await r.json();
+    const now = Date.now();
+    mds = (gj.features || []).filter(f => f.geometry && /Polygon/.test(f.geometry.type)).map(f => {
+      const p = f.properties || {}, geometry = rewind(f.geometry);
+      const polys = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates;
+      const rings = polys.map(poly => poly.map(ring => ring.map(pt => spcProj(pt)).filter(Boolean)));
+      return {num: p.num, year: p.year, pid: p.product_id, issue: Date.parse(p.issue), expire: Date.parse(p.expire),
+              conf: p.watch_confidence == null ? null : +p.watch_confidence, concern: p.concerning || '', geometry, rings, mkts: marketsIn(rings)};
+    }).filter(m => !(m.expire < now)).sort((a, b) => (b.conf ?? -1) - (a.conf ?? -1) || b.issue - a.issue);
+    mdFailed = false;
+  } catch(e){ mdFailed = true; }
+  mdLoaded = true;
+  paint();
+  if (String(selected).startsWith('md:')) renderMDPanel(selected.slice(3));
+}
+async function loadFires(){
+  if (!showFires) return;
+  try {
+    const r = await fetch(FIRE_URL, {cache:'no-store'});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const gj = await r.json();
+    if (!Array.isArray(gj.features)) throw new Error('no data');
+    fires = gj.features.filter(f => f.geometry && /Polygon/.test(f.geometry.type)).map((f, i) => {
+      const p = f.properties || {}, geometry = rewind(f.geometry);
+      const c = d3.geoCentroid(geometry), xy = spcProj(c);
+      // Nearest county centre gives the market
+      let mkt = null, best = Infinity;
+      if (xy) for (const [fips, cc] of countyCentroids){ const d = (cc[0] - xy[0]) ** 2 + (cc[1] - xy[1]) ** 2; if (d < best){ best = d; mkt = countyToMarket.get(fips) || null; } }
+      return {id: String(p.poly_IncidentName || p.attr_IncidentName || 'fire') + '|' + i, name: p.poly_IncidentName || p.attr_IncidentName || 'Unnamed fire',
+              acres: Math.round(p.poly_GISAcres || p.attr_IncidentSize || 0), pct: p.attr_PercentContained, found: p.attr_FireDiscoveryDateTime,
+              updated: p.poly_DateCurrent, state: String(p.attr_POOState || '').replace(/^US-/, ''), county: p.attr_POOCounty || '', geometry, c, mkt};
+    }).sort((a, b) => b.acres - a.acres);
+    fireFailed = false;
+  } catch(e){ fireFailed = true; }
+  fireLoaded = true;
+  paint();
+}
+
+function paintExtras(){
+  const tip = $('tip'), wrap = $('mapwrap');
+  const tipAt = (e, html) => { const rc = wrap.getBoundingClientRect(); tip.innerHTML = html; tip.style.display = 'block'; tip.style.left = Math.min(e.clientX - rc.left + 14, rc.width - 250) + 'px'; tip.style.top = (e.clientY - rc.top + 14) + 'px'; };
+  gMD.selectAll('path').data(showMD ? mds : []).join('path').attr('class', 'md')
+    .attr('d', m => polyPath(m.geometry)).style('stroke', mdColor)
+    .on('click', (e, m) => { e.stopPropagation(); selectMD(m.num, false); })
+    .on('mousemove', (e, m) => tipAt(e, `<b>Mesoscale Discussion ${m.num}</b>${esc(mdWords(m))}`))
+    .on('mouseleave', () => { tip.style.display = 'none'; });
+  const fs = showFires ? fires : [];
+  gFire.selectAll('path').data(fs).join('path').attr('class', 'fire').attr('d', f => polyPath(f.geometry));
+  // A marker on each fire so small ones show at the national view
+  gFireM.selectAll('path').data(fs.filter(f => polyPath.projection()(f.c))).join('path').attr('class', 'firem')
+    .attr('d', f => d3.symbol(d3.symbolTriangle, Math.min(160, 30 + Math.sqrt(f.acres) / 2))())
+    .attr('transform', f => { const [x, y] = polyPath.projection()(f.c); return `translate(${x},${y}) scale(${1 / zoomK})`; })
+    .on('click', (e, f) => { e.stopPropagation(); selectFire(f.id, false); })
+    .on('mousemove', (e, f) => tipAt(e, `<b>${esc(f.name)} Fire</b>${esc(f.acres.toLocaleString())} acres${f.pct != null ? ', ' + esc(f.pct) + '% contained' : ''}<br>${esc([f.county && f.county + ' County', f.state].filter(Boolean).join(', '))}`))
+    .on('mouseleave', () => { tip.style.display = 'none'; });
+
+  $('mdwrap').hidden = !showMD || (mdLoaded && !mdFailed && !mds.length);
+  const sel = String(selected);
+  if (showMD) $('mdlist').innerHTML = mdFailed ? `<li class="empty">Couldn't load SPC discussions. Trying again shortly.</li>` : !mdLoaded ? `<li class="empty">Loading…</li>`
+    : mds.map(m => `<li><button type="button" data-md="${m.num}" aria-current="${sel === 'md:' + m.num}">
+        <span class="bar" style="background:${mdColor(m)}"></span>
+        <span><span class="nm">MD ${m.num}${m.mkts.length ? ' · ' + esc(displayName(markets.get(m.mkts[0])?.name || '')) + (m.mkts.length > 1 ? ` +${m.mkts.length - 1}` : '') : ''}</span><span class="ev">${esc(mdWords(m))}</span></span>
+        <span class="n">${m.conf != null ? Math.round(m.conf) + '%' : ''}</span></button></li>`).join('');
+  $('firewrap').hidden = !showFires || (fireLoaded && !fireFailed && !fires.length);
+  if (showFires) $('firelist').innerHTML = fireFailed ? `<li class="empty">Couldn't load fire perimeters. Trying again later.</li>` : !fireLoaded ? `<li class="empty">Loading…</li>`
+    : fires.slice(0, 12).map(f => `<li><button type="button" data-fire="${esc(f.id)}" aria-current="${sel === 'fire:' + f.id}">
+        <span class="bar" style="background:#ff5a1f"></span>
+        <span><span class="nm">${esc(f.name)}${f.state ? ', ' + esc(f.state) : ''}</span><span class="ev">${esc(f.acres.toLocaleString())} acres${f.pct != null ? ' · ' + esc(f.pct) + '% contained' : ''}${f.mkt ? ' · ' + esc(displayName(markets.get(f.mkt)?.name || '')) : ''}</span></span>
+        <span class="n"></span></button></li>`).join('');
+  $('firehead').textContent = fires.length ? `Wildfires (${fires.length})` : 'Wildfires';
+  $('mdhead').textContent = mds.length ? `SPC mesoscale discussions (${mds.length})` : 'SPC mesoscale discussions';
+}
+function extrasLegendHTML(){
+  return (showMD && mds.length ? `<div class="head">SPC discussions</div><div><span class="ln md" style="border-color:#ff3b3b"></span>Watch likely (80%+)</div><div><span class="ln md" style="border-color:#ffb000"></span>Watch possible (40–79%)</div><div><span class="ln md" style="border-color:#4fc3ff"></span>Watch unlikely, or winter</div>` : '')
+    + (showFires && fires.length ? `<div class="head">Wildfires</div><div><span class="swatch" style="background:#ff5a1f"></span>Fire perimeter<span class="c">${fires.length}</span></div>` : '');
+}
+// Markets panel section: discussions over this market
+function mdHTML(id){
+  const here = showMD ? mds.filter(m => m.mkts.includes(id)) : [];
+  const fh = showFires ? fires.filter(f => f.mkt === id) : [];
+  return (here.length ? `<h3>SPC mesoscale discussion</h3>` + here.map(m => `<div class="spcbox" style="border-color:${mdColor(m)}"><b>MD ${m.num}</b><p>${esc(mdWords(m))}</p><p>Until ${esc(sydDayFmt.format(new Date(m.expire)))} Sydney · <button type="button" class="mlink" data-mdopen="${m.num}">Read it</button></p></div>`).join('') : '')
+    + (fh.length ? `<h3>Wildfires</h3>` + fh.map(f => `<div class="spcbox" style="border-color:#ff5a1f"><b>${esc(f.name)} Fire</b><p>${esc(f.acres.toLocaleString())} acres${f.pct != null ? ', ' + esc(f.pct) + '% contained' : ''}${f.county ? ', ' + esc(f.county) + ' County' : ''}</p></div>`).join('') : '');
+}
+function zoomToGeom(geo){
+  const [[x0,y0],[x1,y1]] = polyPath.bounds(geo);
+  if (![x0,y0,x1,y1].every(isFinite)) return;
+  const k = Math.min(12, 0.6 / Math.max((x1-x0)/975, (y1-y0)/610, .004));
+  const wrap = $('mapwrap').getBoundingClientRect(), pr = $('panel').getBoundingClientRect();
+  const wide = innerWidth > 760;
+  const cx = wide ? 975 * (1 - Math.min(pr.width / wrap.width, .6)) / 2 : 975 / 2;
+  const cy = wide ? 610 / 2 : 610 * (1 - Math.min(pr.height / wrap.height, .7)) / 2;
+  svg.transition().duration(matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 600)
+    .call(zoom.transform, d3.zoomIdentity.translate(cx, cy).scale(k * (wide ? .75 : .6)).translate(-(x0+x1)/2, -(y0+y1)/2));
+}
+async function renderMDPanel(num){
+  const m = mds.find(x => String(x.num) === String(num));
+  if (!m){ $('pbody').innerHTML = `<h2>Mesoscale discussion</h2><p class="later">This discussion has expired.</p>`; return; }
+  const link = `https://www.spc.noaa.gov/products/md/${m.year}/md${String(m.num).padStart(4, '0')}.html`;
+  const body = t => `
+    <h2>Mesoscale Discussion ${m.num}</h2>
+    <p class="meta">Storm Prediction Center · issued ${esc(ago(new Date(m.issue).toISOString()))}</p>
+    <div class="spcbox" style="border-color:${mdColor(m)}"><b>${esc(mdWords(m))}</b><p>Until ${esc(sydDayFmt.format(new Date(m.expire)))} Sydney</p></div>
+    ${m.mkts.length ? `<h3>Markets inside</h3><p class="also">${m.mkts.map(x => `<button type="button" class="mlink" data-market="${esc(x)}">${esc(displayName(markets.get(x)?.name || x))}</button>`).join(', ')}</p>` : ''}
+    <h3>Discussion</h3>
+    ${t ? `<pre class="mdtext">${esc(t)}</pre>` : `<p class="later">Loading the text…</p>`}
+    <p class="small"><a href="${link}" target="_blank" rel="noopener">Open on the SPC site</a></p>`;
+  $('pbody').innerHTML = body(mdText.get(m.pid));
+  if (!mdText.has(m.pid) && m.pid){
+    try {
+      const r = await fetch(MD_TEXT + encodeURIComponent(m.pid));
+      if (r.ok){ mdText.set(m.pid, (await r.text()).replace(/\r/g, '').replace(/^[\s\S]*?(Mesoscale Discussion)/i, '$1').replace(/\$\$[\s\S]*$/, '').trim()); }
+    } catch(e){}
+    if (selected === 'md:' + m.num) $('pbody').innerHTML = body(mdText.get(m.pid) || 'Couldn\'t load the text. Use the SPC link below.');
+  }
+}
+function selectMD(num, zoomTo){
+  selected = 'md:' + num; pickedCounty = null;
+  $('panel').classList.add('open');
+  renderMDPanel(num); paint();
+  const m = mds.find(x => String(x.num) === String(num));
+  if (zoomTo && m) zoomToGeom(m.geometry);
+}
+function renderFirePanel(id){
+  const f = fires.find(x => x.id === id);
+  if (!f){ $('pbody').innerHTML = `<h2>Wildfire</h2><p class="later">This fire is no longer in the current perimeters.</p>`; return; }
+  const m = f.mkt && markets.get(f.mkt);
+  $('pbody').innerHTML = `
+    <h2>${esc(f.name)} Fire</h2>
+    <p class="meta">${esc([f.county && f.county + ' County', f.state].filter(Boolean).join(', '))} · NIFC</p>
+    <div class="spcbox" style="border-color:#ff5a1f"><b>${esc(f.acres.toLocaleString())} acres${f.pct != null ? ', ' + esc(f.pct) + '% contained' : ''}</b>
+      ${f.found ? `<p>Started ${esc(sydDayFmt.format(new Date(f.found)))} Sydney (${esc(ago(new Date(f.found).toISOString()))})</p>` : ''}
+      ${f.updated ? `<p>Perimeter updated ${esc(ago(new Date(f.updated).toISOString()))}</p>` : ''}</div>
+    ${m ? `<h3>Market</h3><p class="also"><button type="button" class="mlink" data-market="${esc(f.mkt)}">${esc(displayName(m.name))}</button></p>` : ''}`;
+}
+function selectFire(id, zoomTo){
+  selected = 'fire:' + id; pickedCounty = null;
+  $('panel').classList.add('open');
+  renderFirePanel(id); paint();
+  const f = fires.find(x => x.id === id);
+  if (zoomTo && f) zoomToGeom(f.geometry);
+}
+
+$('mdlist').addEventListener('click', e => { const b = e.target.closest('button[data-md]'); if (b) selectMD(b.dataset.md, true); });
+$('firelist').addEventListener('click', e => { const b = e.target.closest('button[data-fire]'); if (b) selectFire(b.dataset.fire, true); });
+$('pbody').addEventListener('click', e => { const b = e.target.closest('button[data-mdopen]'); if (b) selectMD(b.dataset.mdopen, true); });
+for (const [btn, key, get, set, load] of [['mdt', 'dsm-md', () => showMD, v => showMD = v, loadMDs], ['firet', 'dsm-fires', () => showFires, v => showFires = v, loadFires]]){
+  $(btn).setAttribute('aria-pressed', get());
+  $(btn).addEventListener('click', () => {
+    set(!get());
+    $(btn).setAttribute('aria-pressed', get());
+    try { localStorage.setItem(key, get() ? 'on' : 'off'); } catch(e){}
+    paint();
+    if (get()) load();
+  });
+}
+
 /* ---------- Wiring ---------- */
 $('mlist').addEventListener('click', e => { const b = e.target.closest('button[data-id]'); if (b){ pickedCounty = null; select(b.dataset.id, true); } });
 $('close').addEventListener('click', closePanel);
@@ -1900,6 +2112,8 @@ $('zreset').addEventListener('click', () => svg.transition().call(zoom.transform
   townsReady.then(() => { scoreCanada(); loadAlerts(); });
   loadReports(); setInterval(loadReports, 120000);
   loadCanadaLand().then(() => loadCanada()); setInterval(loadCanada, CA_REFRESH_MS);
+  loadMDs(); setInterval(loadMDs, 120000);
+  loadFires(); setInterval(loadFires, 900000);
   refreshOutlook();
   radarSitesReady = loadRadarSites();
   setInterval(() => refreshOutlook(true), OUTLOOK_REFRESH_MS);
