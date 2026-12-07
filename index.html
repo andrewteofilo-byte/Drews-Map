@@ -146,6 +146,8 @@ pre.mdtext{white-space:pre-wrap;font-size:12.5px;line-height:1.4;background:var(
 .watch:hover{border-color:var(--text)}
 .watch .net{color:var(--muted);font-weight:500}
 .outlook{display:flex;gap:8px;align-items:center;font:600 15px/1 var(--cond);color:var(--muted)}
+.radar-link{border:1px solid #58a6ff;border-radius:4px;padding:5px 10px;font:600 15px/1 var(--cond);color:#58a6ff;text-decoration:none;white-space:nowrap}
+.radar-link:hover{background:#58a6ff;color:#0f1d31}
 .outlook select{background:var(--sky);color:var(--text);border:1px solid var(--panel-edge);border-radius:4px;padding:5px 8px;font:600 15px/1 var(--cond);cursor:pointer}
 .outlook select.on{border-color:var(--text)}
 .spc{stroke:rgba(0,0,0,.35);stroke-width:.6;vector-effect:non-scaling-stroke;pointer-events:none}
@@ -241,6 +243,7 @@ footer{padding:5px 18px;font-size:12px;color:var(--muted);border-top:1px solid v
       <optgroup label="Rain (excessive rainfall)"><option value="ero1">Rain Day 1</option><option value="ero2">Rain Day 2</option><option value="ero3">Rain Day 3</option></optgroup>
     </select>
   </label>
+  <a class="radar-link" href="radar/" title="Live world radar, storm cells and heaviest rain worldwide">World Radar ↗</a>
   <div class="clock">
     <span>Sydney <span class="syd" id="syd">--:--</span></span>
     <span id="updated"></span>
