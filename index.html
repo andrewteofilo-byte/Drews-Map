@@ -254,7 +254,7 @@ footer{padding:5px 18px;font-size:12px;color:var(--muted);border-top:1px solid v
   <aside aria-label="Markets with active alerts">
     <div id="twrap" hidden>
       <h2>Warnings by watchability</h2>
-      <p class="tnote">Tornado warnings first, then severe storms, flash floods, blizzards, snow squalls, ice storms, dust storms and more. Score out of 100: threat, people in the warning and the storm's path, market size, time left. Top 20.</p>
+      <p class="tnote">Tornado warnings first, then severe storms, flash floods, blizzards, snow squalls, ice storms, dust storms and more, from the US and Canada. Score out of 100: threat, people in the warning and the storm's path, market size, time left. Top 20.</p>
       <ol class="tlist" id="tlist"></ol>
     </div>
     <h2 id="listhead">Markets under alerts</h2>
@@ -477,6 +477,7 @@ try { showReports = localStorage.getItem('dsm-reports') !== 'off'; } catch(e){}
 let zoomK = 1;
 let prevTier = new Map();        // alert id -> damage tier last refresh, to spot upgrades
 let upgradedAt = new Map();      // alert id -> when it was upgraded (carried down the update chain)
+let rankedAll = [];           // US and Canadian warnings together, as listed
 let ranked = [];              // tornado warnings ranked by watchability, one row per warning
 let scoreById = new Map();       // alert id -> watchability breakdown
 let townGrid = null;             // 1-degree cells -> towns, for quick lookups
@@ -1153,15 +1154,26 @@ function paint(){
   }).join('') : `<li class="empty">Nothing at the levels selected right now.</li>`;
 
   // Warnings by watchability
-  const showT = levels.has('warning') && ranked.length;
+  const isTorR = x => /^Tornado (Warning|Emergency)$/.test(x.cls.event);
+  rankedAll = [...ranked, ...(showCanada ? caRanked : [])].sort((a, b) => isTorR(b) - isTorR(a) || b.w.score - a.w.score);
+  const showT = levels.has('warning') && rankedAll.length;
   $('twrap').hidden = !showT;
-  const nTor = ranked.filter(x => /^Tornado (Warning|Emergency)$/.test(x.cls.event)).length;
-  if (showT) $('tlist').innerHTML = ranked.slice(0, Math.max(20, nTor + 8)).map((t, i) => {
+  const nTor = rankedAll.filter(isTorR).length;
+  if (showT) $('tlist').innerHTML = rankedAll.slice(0, Math.max(20, nTor + 8)).map((t, i) => {
     const w = t.w, m = markets.get(t.mkts[0]);
+    const head = nTor && i === 0 ? `<li class="grp">Tornado warnings (${nTor})</li>` : nTor && i === nTor ? `<li class="grp">Other warnings</li>` : '';
+    if (t.ca){
+      const place = w.biggest ? `${w.biggest[0]}, ${w.biggest[1]}` : caPlace(caAlerts.find(a => a.key === t.key) || {regions: []}).first;
+      const isNew = Date.now() - Date.parse(t.p.publication_datetime) < 10 * 60000;
+      const left = w.left >= 120 ? `${Math.round(w.left / 60)} hr left` : `${Math.round(w.left)} min left`;
+      return `${head}<li><button type="button" data-t="${i}">
+      <span class="sc" style="background:${scoreColor(w.score)}">${w.score}</span>
+      <span><span class="nm">${esc(place)}${isNew ? '<span class="badge">New</span>' : ''}</span><span class="ev">Canada · ${esc(shortEvent(t.cls))} · ${left}</span></span>
+    </button></li>`;
+    }
     const place = w.next && w.next.t === w.biggest ? `${w.biggest[0]}, ${w.biggest[1]} in ~${Math.max(1, Math.round(w.next.min))} min`
       : w.biggest ? `${w.biggest[0]}, ${w.biggest[1]}` : (t.fips.length ? `${countyName.get(t.fips[0]) || t.fips[0]} County` : t.p.areaDesc);
     const mins = Math.round(w.left);
-    const head = nTor && i === 0 ? `<li class="grp">Tornado warnings (${nTor})</li>` : nTor && i === nTor ? `<li class="grp">Other warnings</li>` : '';
     return `${head}<li><button type="button" data-t="${i}">
       <span class="sc" style="background:${scoreColor(w.score)}">${w.score}</span>
       <span><span class="nm">${esc(place)}${badges(t.p).map(b => `<span class="badge${b === 'Upgraded' ? ' up' : ''}">${b}</span>`).join('')}</span><span class="ev">${esc(displayName(m?.name || ''))}${t.mkts.length > 1 ? ` +${t.mkts.length - 1}` : ''} · ${esc(shortEvent(t.cls))} · ${mins} min left</span></span>
@@ -1627,6 +1639,7 @@ async function loadCanada(){
   }
   caAlerts = [...groups.values()].sort((a, b) => a.cls.p - b.cls.p || Date.parse(b.p.publication_datetime) - Date.parse(a.p.publication_datetime));
   caLoaded = true;
+  scoreCanada();
   paint();
   if (selected && String(selected).startsWith('ca:')) renderCAPanel(selected.slice(3));
 }
@@ -1698,6 +1711,7 @@ function renderCAPanel(key){
       ${end ? `<p class="when">Until ${esc(sydDayFmt.format(new Date(end)))} Sydney${leftWords ? ', ' + esc(leftWords) : ''}</p>` : ''}
       ${p.publication_datetime ? `<p class="issued">Issued ${esc(ago(p.publication_datetime))}</p>` : ''}
       ${extra ? `<p class="small">${esc(extra)}</p>` : ''}
+      ${caScores.has(a.key) ? (w => `<p class="wscore"><b>Watchability ${w.score}/100</b>: threat ${w.threat}/40${w.why.length ? ' (' + esc(w.why.join(', ')) + ')' : ''}, people ${w.people}/20 (${esc(peopleWords(w))}), size ${w.market}/10, time ${w.time}/15</p>`)(caScores.get(a.key)) : ''}
       <p class="small">${esc(pl.names.join(' · '))}</p>
       ${p.alert_text_en ? `<details open><summary>Full text</summary><pre>${esc(p.alert_text_en)}</pre></details>` : ''}
     </div>`;
@@ -1734,14 +1748,76 @@ $('ca').addEventListener('click', async () => {
   if (showCanada){ await loadCanadaLand(); await loadCanada(); }
 });
 
+/* Watchability for Canadian warnings. Same 100-point scale as the US list, read from what ECCC gives:
+   the hazard, its red/orange/yellow level and the wording of the text. Canadian warnings cover whole forecast
+   regions rather than storm polygons, so people count like a US county-wide warning (20 at most),
+   and market size is judged by the biggest town in the warning. */
+const CA_WATCH = {
+  'Tornado Warning': 20, 'Severe Thunderstorm Warning': 6, 'Hurricane Warning': 36, 'Tropical Storm Warning': 20,
+  'Storm Surge Warning': 28, 'Blizzard Warning': 20, 'Snow Squall Warning': 22, 'Freezing Rain Warning': 24,
+  'Winter Storm Warning': 12, 'Snowfall Warning': 8, 'Wind Warning': 10, 'Rainfall Warning': 8,
+  'Dust Storm Warning': 26, 'Extreme Cold Warning': 6, 'Arctic Outflow Warning': 6, 'Heat Warning': 6
+};
+let caRanked = [];               // [{ca:true, key, p, cls, w}]
+const caScores = new Map();      // alert key -> watchability
+function caWatch(a){
+  const p = a.p, cls = a.cls, txt = String(p.alert_text_en || ''), why = [];
+  let threat = CA_WATCH[cls.event] ?? 6;
+  const geoms = a.regions.filter(r => r.geometry).map(r => r.geometry);
+  // A rough centre for daylight
+  const pts = geoms.flatMap(g => (g.type === 'Polygon' ? [g.coordinates] : g.coordinates).flatMap(pl => pl[0]));
+  const lat0 = pts.length ? pts.reduce((s, c) => s + c[1], 0) / pts.length : 50, lon0 = pts.length ? pts.reduce((s, c) => s + c[0], 0) / pts.length : -95;
+  if (cls.event === 'Tornado Warning'){
+    if (/tornado (has been|was|is being) (confirmed|reported|observed|sighted)|confirmed tornado|reports? of (a )?tornado|tornado .{0,20}on the ground/i.test(txt)){ threat += 16; why.push('Tornado reported'); }
+    else why.push('Radar or forecast');
+    if (sunUp(lat0, lon0)){ threat += 3; why.push('Daylight'); }
+  } else if (cls.event === 'Severe Thunderstorm Warning'){
+    const gust = Math.max(0, ...[...txt.matchAll(/(\d{2,3})\s*km\/h/gi)].map(m => +m[1]));
+    if (gust >= 110){ threat += 6; why.push(`${gust} km/h gusts`); } else if (gust >= 90){ threat += 3; why.push(`${gust} km/h gusts`); }
+    if (/baseball|softball|grapefruit/i.test(txt)){ threat += 4; why.push('Baseball-size hail'); }
+    else if (/golf ball|tennis ball|egg/i.test(txt)){ threat += 2; why.push('Golf-ball hail'); }
+    if (/tornado/i.test(txt)){ threat += 5; why.push('Tornado possible'); }
+    if (sunUp(lat0, lon0)){ threat += 2; why.push('Daylight'); }
+  } else if (/^(Blizzard|Snow Squall) Warning$/.test(cls.event) && /whiteout|near[- ]zero|zero visibility/i.test(txt)){ threat += 6; why.push('Whiteout wording'); }
+  if (cls.risk?.label === 'Red'){ threat += 12; why.push('Red level'); }
+  else if (cls.risk?.label === 'Orange'){ threat += 6; why.push('Orange level'); }
+  threat = Math.min(cls.event === 'Tornado Warning' ? 40 : 34, threat);
+  // People: every town inside the warning's regions
+  let inside = 0, biggest = null;
+  if (townGrid) for (const g of geoms){
+    const all = (g.type === 'Polygon' ? [g.coordinates] : g.coordinates).flatMap(pl => pl[0]);
+    const la = all.map(c => c[1]), lo = all.map(c => c[0]);
+    const cy = (Math.min(...la) + Math.max(...la)) / 2, cx = (Math.min(...lo) + Math.max(...lo)) / 2;
+    const pad = Math.max(Math.max(...la) - cy, Math.max(...lo) - cx, .1);
+    for (const t of townsNear(cy, cx, pad)) if (t[5] === '' && inGeom(t[3], t[4], g)){ inside += t[2]; if (!biggest || t[2] > biggest[2]) biggest = t; }
+  }
+  const people = Math.round(20 * Math.min(1, Math.log10(1 + inside / 1000) / Math.log10(301)) * (.4 + .6 * threat / 40));
+  const market = biggest ? Math.round(2 + 8 * Math.min(1, Math.max(0, Math.log10(biggest[2] / 5000) / Math.log10(500)))) : 2;
+  const end = p.expiration_datetime || p.event_end_datetime;
+  const left = Math.max(0, (Date.parse(end) - Date.now()) / 60000) || 0;
+  const time = Math.round(Math.min(/^(Tornado|Severe Thunderstorm) Warning$/.test(cls.event) ? 15 : 5, left / 3));
+  return {score: Math.max(0, threat + people + market + time), threat, people, market, time, why, inside, path: 0, biggest, next: null, left};
+}
+function scoreCanada(){
+  caScores.clear();
+  caRanked = [];
+  for (const a of caAlerts){
+    if (a.cls.level !== 'warning') continue;
+    const w = caWatch(a);
+    caScores.set(a.key, w);
+    caRanked.push({ca: true, key: a.key, p: a.p, cls: a.cls, mkts: [], fips: [], w});
+  }
+}
+
 /* ---------- Wiring ---------- */
 $('mlist').addEventListener('click', e => { const b = e.target.closest('button[data-id]'); if (b){ pickedCounty = null; select(b.dataset.id, true); } });
 $('close').addEventListener('click', closePanel);
 $('keyt').addEventListener('click', () => { const open = $('legend').classList.toggle('open'); $('keyt').setAttribute('aria-pressed', open); });
 $('tlist').addEventListener('click', e => {
   const b = e.target.closest('button[data-t]');
-  const t = b && ranked[+b.dataset.t];
+  const t = b && rankedAll[+b.dataset.t];
   if (!t) return;
+  if (t.ca){ selectCA(t.key, true); return; }
   const id = t.mkts[0];
   pickedCounty = t.fips.find(f => countyToMarket.get(f) === id) || null;
   select(id, true);
@@ -1821,7 +1897,7 @@ $('zreset').addEventListener('click', () => svg.transition().call(zoom.transform
     const busy = [...alertsByMarket.values()].some(l => l.some(a => /^Tornado (Warning|Emergency)|Emergency$/.test(a.cls.event) || a.cls.tags.includes('Destructive')));
     setTimeout(async () => { await loadAlerts(); tick(); }, busy ? 60000 : REFRESH_MS);
   })();
-  townsReady.then(() => loadAlerts());
+  townsReady.then(() => { scoreCanada(); loadAlerts(); });
   loadReports(); setInterval(loadReports, 120000);
   loadCanadaLand().then(() => loadCanada()); setInterval(loadCanada, CA_REFRESH_MS);
   refreshOutlook();
