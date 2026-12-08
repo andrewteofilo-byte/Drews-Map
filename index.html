@@ -1780,6 +1780,8 @@ $('zreset').addEventListener('click', () => svg.transition().call(zoom.transform
   if (mode !== 'counties') await loadStationList();
   buildFeatures();
   drawBase();
+  // Deep link from World Radar: ?market=Wichita%20Falls%20%26%20Lawton
+  { const want = new URLSearchParams(location.search).get('market'); if (want && markets.has(want)) select(want, true); }
   const townsReady = loadTowns();
   await loadAlerts();
   // Every minute while a tornado, emergency or destructive storm is active; every two minutes otherwise

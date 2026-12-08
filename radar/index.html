@@ -386,6 +386,98 @@ function townsNear(lat, lon, km) {
   return out.map(i => TOWNS[i]);
 }
 
+/* ---------- US TV markets (same crosswalk and towns as Drew's Secret Map) ---------- */
+// A point takes the market of the nearest US town (within 40 km), via that town's county.
+const FIPS_ALIASES = { "09110":"09003","09120":"09001","09130":"09007","09140":"09009","09150":"09015",
+  "09160":"09005","09170":"09009","09180":"09011","09190":"09001","02063":"02261","02066":"02261" };
+let DMA_CW = null, USTOWNS = null; const UGRID = new Map(), dmaCache = new Map();
+const dmaReady = Promise.all([
+  fetch("../county-dma-crosswalk.json").then(r => r.json()),
+  fetch("../data/towns.json").then(r => r.json())
+]).then(([cw, towns]) => {
+  DMA_CW = cw.crosswalk || cw; USTOWNS = towns;   // towns: [name, state, pop, lat, lon, county FIPS]
+  towns.forEach((t, i) => { if (!t[5]) return; const k = Math.floor(t[3]) + "|" + Math.floor(t[4]); if (!UGRID.has(k)) UGRID.set(k, []); UGRID.get(k).push(i); });
+  dmaCache.clear(); drawCells(); renderList(); if (spots.length) drawSpots();
+}).catch(() => { DMA_CW = null; });
+const inUS = (lat, lon) => lat >= 18 && lat <= 72 && lon >= -180 && lon <= -64;
+function dmaAt(lat, lon) {
+  if (!DMA_CW || !inUS(lat, lon)) return null;
+  const k = lat.toFixed(2) + "," + lon.toFixed(2);
+  if (dmaCache.has(k)) return dmaCache.get(k);
+  let best = null, bd = 40;
+  for (let a = Math.floor(lat) - 1; a <= Math.floor(lat) + 1; a++)
+    for (let o = Math.floor(lon) - 1; o <= Math.floor(lon) + 1; o++)
+      for (const i of UGRID.get(a + "|" + o) || []) { const t = USTOWNS[i], d = distKm([lat, lon], [t[3], t[4]]); if (d < bd) { bd = d; best = t; } }
+  const f = best ? String(best[5]).padStart(5, "0") : null;
+  const m = f ? DMA_CW[FIPS_ALIASES[f] || f] || null : null;
+  dmaCache.set(k, m); return m;
+}
+// The market the cell is in now, then each new market it enters in the next hour.
+function dmaJourney(c) {
+  const out = [], here = dmaAt(c.lat, c.lon);
+  if (here) out.push({ m: here, min: 0 });
+  if (moving(c)) for (let m = 5; m <= 60; m += 5) {
+    const p = destPoint(c.lat, c.lon, c.motion_heading_deg, c.motion_speed_kmh * m / 60), d = dmaAt(p[0], p[1]);
+    if (d && !out.some(x => x.m === d)) out.push({ m: d, min: m });
+  }
+  return out;
+}
+function dmaText(c, plain) {
+  const j = dmaJourney(c); if (!j.length) return "";
+  const nice = m => m === m.toUpperCase() ? m.toLowerCase().replace(/(^|[\s\-\/(.])([a-z])/g, (_, p, ch) => p + ch.toUpperCase()) : m;
+  const part = x => (plain ? nice(x.m) : `<a href="../?market=${encodeURIComponent(x.m)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(nice(x.m))}</a>`) + (x.min ? ` ~${x.min} min` : "");
+  const pre = j[0].min ? (plain ? "heading for TV market " : "📺 heading for ") : (plain ? "TV market " : "📺 ");
+  return pre + j.map(part).join(" → ");
+}
+
+/* ---------- lightning per cell ---------- */
+// GOES lightning covers the Americas and nearby oceans; elsewhere a zero means "no data", not "no lightning".
+const LT_LIMIT = 20000;
+let STRIKES = null;
+const goesCovers = (lat, lon) => Math.abs(lat) <= 55 && lon >= -170 && lon <= -15;
+const strikeRadius = c => Math.max(15, Math.sqrt(c.area_km2 / Math.PI) + 10);
+function gridStrikes(pts) {
+  const g = new Map();
+  pts.forEach(p => { const k = Math.floor(p[0]) + "|" + Math.floor(p[1]); if (!g.has(k)) g.set(k, []); g.get(k).push(p); });
+  return g;
+}
+async function loadStrikes() {
+  try {
+    const gj = await getJSON(`/v2/lightning?bbox=-180,-60,180,60&minutes=15&limit=${LT_LIMIT}`);
+    const pts = (gj.features || []).map(f => [f.geometry.coordinates[1], f.geometry.coordinates[0]]);
+    STRIKES = { grid: gridStrikes(pts), per: new Map(), capped: pts.length >= LT_LIMIT || (pts.length >= 1000 && pts.length % 1000 === 0) };
+    if (STRIKES.capped) {
+      // The world list was cut off, so ask for each of the strongest real cells on its own
+      const top = cells.filter(c => !c.flag).slice(0, 30);
+      await Promise.all(top.map(async c => {
+        const r = strikeRadius(c) / 111, rl = r / Math.max(Math.cos(c.lat * Math.PI / 180), 0.2);
+        try {
+          const g = await getJSON(`/v2/lightning?bbox=${[c.lon - rl, c.lat - r, c.lon + rl, c.lat + r].map(v => v.toFixed(2)).join(",")}&minutes=15&limit=3000`);
+          STRIKES.per.set(c, countIn(c, gridStrikes((g.features || []).map(f => [f.geometry.coordinates[1], f.geometry.coordinates[0]]))));
+        } catch (e) {}
+      }));
+    }
+  } catch (e) { STRIKES = null; }
+}
+function countIn(c, grid) {
+  const r = strikeRadius(c); let n = 0;
+  for (let a = Math.floor(c.lat) - 1; a <= Math.floor(c.lat) + 1; a++)
+    for (let o = Math.floor(c.lon) - 1; o <= Math.floor(c.lon) + 1; o++)
+      for (const p of grid.get(a + "|" + o) || []) if (distKm([c.lat, c.lon], p) <= r) n++;
+  return n;
+}
+function strikeText(c, plain) {
+  if (!STRIKES) return "";
+  const exact = STRIKES.per.has(c), n = exact ? STRIKES.per.get(c) : countIn(c, STRIKES.grid);
+  if (!n && !goesCovers(c.lat, c.lon)) return plain ? "no lightning data here" : "⚡ no lightning data here";
+  const s = `${STRIKES.capped && !exact && n ? "at least " : ""}${n} lightning flash${n === 1 ? "" : "es"} in 15 min`;
+  return plain ? s : `⚡ ${s}${n === 0 ? " (heavy rain but no thunder right now)" : ""}`;
+}
+function extrasHTML(c) {
+  const parts = [strikeText(c), dmaText(c)].filter(Boolean);
+  return parts.length ? `<div class="path">${parts.join("<br>")}</div>` : "";
+}
+
 /* ---------- storm paths ---------- */
 function destPoint(lat, lon, brgDeg, km) {
   const R = 6371, d = km / R, b = brgDeg * Math.PI / 180, p1 = lat * Math.PI / 180, l1 = lon * Math.PI / 180;
@@ -486,6 +578,7 @@ async function loadCells() {
     const gen = gj.generated_at ? Date.parse(gj.generated_at) : NaN;
     updateTracks(cells, isNaN(gen) ? Date.now() : gen);
     pathCache.clear();
+    await loadStrikes();
   } catch (e) { setStatus("Storm cells unavailable: " + e.message, true); }
   drawCells();
 }
@@ -520,7 +613,7 @@ function motionText(c) {
 }
 function cellPopup(c) {
   const w = alertsAt(c.lon, c.lat);
-  return `<b>${LABEL[c.lvl]}</b><br>${esc(c.region || "")}<br>${c.max_dbz} dBZ · ${Math.round(c.area_km2)} km²<br>${motionText(c)}${c.flag ? `<br><i>${esc(c.flag)}</i>` : `<br><span class="trend ${trend(c).cls}">${esc(trend(c).txt)}</span>${moving(c) ? `<br>${esc(pathText(c))}` : ""}`}${w.length ? `<br><span style="color:#ff3b5c">Inside: ${esc(w.join(", "))}</span>` : ""}`;
+  return `<b>${LABEL[c.lvl]}</b><br>${esc(c.region || "")}<br>${c.max_dbz} dBZ · ${Math.round(c.area_km2)} km²<br>${motionText(c)}${c.flag ? `<br><i>${esc(c.flag)}</i>` : `<br><span class="trend ${trend(c).cls}">${esc(trend(c).txt)}</span>${moving(c) ? `<br>${esc(pathText(c))}` : ""}`}${[strikeText(c), dmaText(c)].filter(Boolean).map(x => "<br>" + x).join("")}${w.length ? `<br><span style="color:#ff3b5c">Inside: ${esc(w.join(", "))}</span>` : ""}`;
 }
 function visibleCells() {
   const b = map.getBounds();
@@ -533,7 +626,7 @@ function renderList() {
     return `<div class="cell" data-i="${i}"><div class="badge b-${c.lvl}">${c.flag ? "?" : ""}${c.max_dbz}</div><div>
       <div class="t">${esc(c.region || `${c.lat.toFixed(2)}, ${c.lon.toFixed(2)}`)}</div>
       <div class="d">${LABEL[c.lvl]} · ${Math.round(c.area_km2)} km² · ${motionText(c)}</div>
-      ${c.flag ? `<div class="flag">${esc(c.flag)}</div>` : `<div class="trend ${trend(c).cls}">${esc(trend(c).txt)}</div>${moving(c) ? `<div class="path">${esc(pathText(c))}</div>` : ""}`}
+      ${c.flag ? `<div class="flag">${esc(c.flag)}</div>` : `<div class="trend ${trend(c).cls}">${esc(trend(c).txt)}</div>${moving(c) ? `<div class="path">${esc(pathText(c))}</div>` : ""}`}${extrasHTML(c)}
       ${w.length ? `<div class="warn">${esc(w.join(" · "))}</div>` : ""}</div></div>`;
   }).join("") : `<div class="cell"><div class="d">No storms of 50 dBZ or more ${$("inView").checked ? "in this view" : "detected"} right now.</div></div>`;
   [...$("list").querySelectorAll(".cell[data-i]")].forEach(el => el.onclick = () => {
@@ -664,7 +757,7 @@ function drawSpots() {
     return `<div class="cell" data-s="${i}"><div class="badge ${s.flag ? "b-clu" : ""}" style="${s.flag ? "" : "background:#1f6feb;color:#fff"}">${s.flag ? "?" : "#" + s.rank}</div><div>
       <div class="t">${esc(s.place || `${s.lat.toFixed(1)}, ${s.lon.toFixed(1)}`)}</div>
       <div class="d">≈ ${areaText(s.km2)} of heavy rain${c ? ` · cell ${c.max_dbz} dBZ, ${motionText(c)}` : " · satellite or light radar only"}</div>
-      ${s.flag ? `<div class="flag">${esc(s.flag)}</div>` : c ? `<div class="trend ${trend(c).cls}">${esc(trend(c).txt)}</div>${moving(c) ? `<div class="path">${esc(pathText(c))}</div>` : ""}` : ""}</div></div>`;
+      ${s.flag ? `<div class="flag">${esc(s.flag)}</div>` : c ? `<div class="trend ${trend(c).cls}">${esc(trend(c).txt)}</div>${moving(c) ? `<div class="path">${esc(pathText(c))}</div>` : ""}${extrasHTML(c)}` : ""}</div></div>`;
   }).join("");
   [...$("spots").querySelectorAll(".cell[data-s]")].forEach(el => el.onclick = () => {
     const s = spots[+el.dataset.s]; map.flyTo([s.lat, s.lon], 6);
@@ -702,7 +795,7 @@ async function copyReport() {
   if (!list.length) lines.push("No storm cells of 50 dBZ or more in view.");
   list.forEach((c, i) => {
     const w = alertsAt(c.lon, c.lat);
-    lines.push(`${i + 1}. ${c.region || ""} (${c.lat.toFixed(2)}, ${c.lon.toFixed(2)}): ${c.max_dbz} dBZ, ${Math.round(c.area_km2)} km², ${motionText(c)}${c.flag ? " [FLAGGED: likely false echo]" : `; ${trend(c).txt}${moving(c) ? "; " + pathText(c, true) : ""}`}${w.length ? "; inside " + w.join(", ") : ""}`);
+    lines.push(`${i + 1}. ${c.region || ""} (${c.lat.toFixed(2)}, ${c.lon.toFixed(2)}): ${c.max_dbz} dBZ, ${Math.round(c.area_km2)} km², ${motionText(c)}${c.flag ? " [FLAGGED: likely false echo]" : `; ${trend(c).txt}${moving(c) ? "; " + pathText(c, true) : ""}`}${[strikeText(c, true), dmaText(c, true)].filter(Boolean).map(x => "; " + x).join("")}${w.length ? "; inside " + w.join(", ") : ""}`);
   });
   if (spots.length) {
     lines.push("", "Heaviest rain worldwide:");
