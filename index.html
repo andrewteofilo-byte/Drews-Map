@@ -245,7 +245,7 @@ footer{padding:5px 18px;font-size:12px;color:var(--muted);border-top:1px solid v
       <optgroup label="Rain (excessive rainfall)"><option value="ero1">Rain Day 1</option><option value="ero2">Rain Day 2</option><option value="ero3">Rain Day 3</option></optgroup>
     </select>
   </label>
-  <nav class="app-switch" aria-label="Switch page"><a class="cur" href="./" aria-current="page">Drew's Secret Map</a><a href="radar/" title="Live world radar, storm paths and heaviest rain worldwide">World Radar</a></nav>
+  <nav class="app-switch" aria-label="Switch page"><a class="cur" href="./" aria-current="page">Drew's Secret Map</a><a href="radar/" title="Live US radar: storm cells, paths, lightning and the most active TV markets">US Radar</a></nav>
   <div class="clock">
     <span>Sydney <span class="syd" id="syd">--:--</span></span>
     <span id="updated"></span>
@@ -1780,7 +1780,7 @@ $('zreset').addEventListener('click', () => svg.transition().call(zoom.transform
   if (mode !== 'counties') await loadStationList();
   buildFeatures();
   drawBase();
-  // Deep link from World Radar: ?market=Wichita%20Falls%20%26%20Lawton
+  // Deep link from US Radar: ?market=Wichita%20Falls%20%26%20Lawton
   { const want = new URLSearchParams(location.search).get('market'); if (want && markets.has(want)) select(want, true); }
   const townsReady = loadTowns();
   await loadAlerts();
