@@ -339,6 +339,9 @@ function clutterReason(c) {
     return "Strong but small and barely moving: usually the radar seeing the ground, buildings or wind farms";
   if (c.max_dbz >= 60 && Math.abs(c.lat) >= 55 && winterAt(c.lat) && c.area_km2 < 300)
     return "Hail-strength core at high latitude in winter: usually wet snow (bright band) or mountains, not a real hail storm";
+  // Cold-season Europe, Canada, northern US, Patagonia etc.: 55+ dBZ is almost always melting snow lighting up the radar
+  if (c.max_dbz >= 55 && Math.abs(c.lat) >= 45 && winterAt(c.lat))
+    return "Strong return at mid-high latitude in winter: usually melting snow (bright band), not a real thunderstorm";
   if (c.max_dbz >= 70 && c.area_km2 < 30)
     return "Very strong but tiny: often a single-spot radar artefact";
   return null;
@@ -460,8 +463,13 @@ function trend(c) {
   for (let i = pts.length - 2; i >= 0; i--) { const m = (now.t - pts[i].t) / 60000; if (m >= 10) { ref = pts[i]; break; } if (!ref) ref = pts[i]; }
   const mins = Math.round((now.t - ref.t) / 60000), d = Math.round((now.dbz - ref.dbz) * 10) / 10;
   const da = ref.area ? Math.round((now.area / ref.area - 1) * 100) : 0;
+  const aTxt = `area ${da > 0 ? "+" : ""}${da}%`;
+  // Size nearly doubling or halving in one step means cells merged, split, or got matched to the wrong blob
+  if (da >= 75 || da <= -50) return { cls: "flat", txt: `◆ Unclear: ${aTxt} and ${d >= 0 ? "+" : ""}${d} dBZ in ${mins} min, likely merging or splitting`, d: 0 };
   if (d >= 3) return { cls: "up", txt: `▲ Strengthening: +${d} dBZ in ${mins} min${da ? `, area ${da > 0 ? "+" : ""}${da}%` : ""}`, d };
   if (d <= -3) return { cls: "down", txt: `▼ Weakening: ${d} dBZ in ${mins} min${da ? `, area ${da > 0 ? "+" : ""}${da}%` : ""}`, d };
+  if (da >= 40) return { cls: "up", txt: `▲ Growing: ${aTxt} in ${mins} min, core steady (${d >= 0 ? "+" : ""}${d} dBZ)`, d };
+  if (da <= -35) return { cls: "down", txt: `▼ Shrinking: ${aTxt} in ${mins} min, core steady (${d >= 0 ? "+" : ""}${d} dBZ)`, d };
   return { cls: "flat", txt: `► Steady over ${mins} min (${d >= 0 ? "+" : ""}${d} dBZ${da ? `, area ${da > 0 ? "+" : ""}${da}%` : ""})`, d };
 }
 
@@ -621,7 +629,7 @@ async function scanWorld() {
   cand.sort((a, b) => b.km2 - a.km2 || b.peak - a.peak);
   const picked = [];
   for (const c of cand) {
-    if (Math.abs(c.ll[0]) > 75) continue;
+    if (Math.abs(c.ll[0]) > 60) continue;   // satellite rain estimates over sea ice and polar snow aren't trustworthy
     if (picked.every(p => distKm(p.ll, c.ll) > 500)) picked.push(c);
     if (picked.length >= 25) break;
   }
@@ -662,16 +670,24 @@ function drawSpots() {
     const s = spots[+el.dataset.s]; map.flyTo([s.lat, s.lon], 6);
   });
 }
+let nameRun = 0;
 async function nameSpots() {
-  for (const s of spots) {
+  const run = ++nameRun, list = spots;   // a newer scan cancels this one
+  for (const s of list) {
+    if (run !== nameRun) return;
     const k = key([s.lat, s.lon]);
     if (placeCache[k]) { s.place = placeCache[k]; continue; }
     try {
       const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=5&accept-language=en&lat=${s.lat}&lon=${s.lon}`);
+      if (!r.ok) break;   // busy or rate-limited: leave the rest unnamed and try again next refresh
       const j = await r.json();
       const a = j.address || {};
-      s.place = placeCache[k] = [a.state || a.region || a.county, a.country].filter(Boolean).join(", ") || "Over the ocean";
-    } catch (e) { s.place = placeCache[k] = "Over the ocean"; }
+      const name = [a.state || a.region || a.county || a.province, a.country].filter(Boolean).join(", ");
+      // Nominatim answers "Unable to geocode" only over open water
+      if (name) s.place = placeCache[k] = name;
+      else if (j.error) s.place = placeCache[k] = "Over the ocean";
+    } catch (e) { break; }
+    if (run !== nameRun) return;
     drawSpots();
     await new Promise(r => setTimeout(r, 1100));   // Nominatim allows one lookup a second
   }
@@ -690,7 +706,7 @@ async function copyReport() {
   });
   if (spots.length) {
     lines.push("", "Heaviest rain worldwide:");
-    spots.forEach(s => { const c = s.cell; lines.push(`${s.flag ? "?" : "#" + s.rank} ${s.place || ""} (${s.lat.toFixed(1)}, ${s.lon.toFixed(1)}): about ${areaText(s.km2)} of heavy rain${c ? `, cell ${c.max_dbz} dBZ ${motionText(c)}` : ", satellite or light radar only"}${s.flag ? " [FLAGGED: likely false echo]" : ""}`); });
+    spots.forEach(s => { const c = s.cell; lines.push(`${s.flag ? "?" : "#" + s.rank} ${s.place || "place name still loading"} (${s.lat.toFixed(1)}, ${s.lon.toFixed(1)}): about ${areaText(s.km2)} of heavy rain${c ? `, cell ${c.max_dbz} dBZ ${motionText(c)}` : ", satellite or light radar only"}${s.flag ? " [FLAGGED: likely false echo]" : ""}`); });
   }
   const act = alerts.map(a => a.properties.title).filter(t => /warning|emergency/i.test(t || ""));
   if (act.length) {
