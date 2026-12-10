@@ -38,7 +38,7 @@
   .cell { padding:8px 14px; border-bottom:1px solid #1f252e; cursor:pointer; display:flex; gap:10px; align-items:flex-start; }
   .cell:hover { background:#1c222b; }
   .badge { min-width:46px; text-align:center; border-radius:5px; padding:2px 4px; font-weight:700; font-size:12px; color:#0d1117; }
-  .b-ext{background:var(--ext)} .b-sev{background:var(--sev)} .b-str{background:var(--str)} .b-mod{background:var(--mod)} .b-clu{background:#6e7681;color:#fff} .b-snw{background:#79c0ff} .b-tsn{background:#d2a8ff} .snow{color:#79c0ff;font-size:12px;font-weight:600} .flag{color:#a5adb8;font-size:12px;font-style:italic} .trend{font-size:12px;font-weight:600} .up{color:#ff8c1a} .down{color:#58a6ff} .flat{color:#8b949e} .path{font-size:12px;color:#c9d1d9}
+  .b-ext{background:var(--ext)} .b-sev{background:var(--sev)} .b-str{background:var(--str)} .b-mod{background:var(--mod)} .b-clu{background:#6e7681;color:#fff} .b-snw{background:#79c0ff} .b-tor{background:#ff2d55;color:#fff} .b-tore{background:#ff00ff;color:#fff} .torsec{border-left:3px solid #ff2d55;background:#2a1117} .vel-legend span{display:inline-block;width:22px;height:8px;border-radius:2px;vertical-align:0} .linkbtn{background:none;border:0;color:#58a6ff;padding:0;cursor:pointer;font-size:12px;text-decoration:underline} .b-tsn{background:#d2a8ff} .snow{color:#79c0ff;font-size:12px;font-weight:600} .flag{color:#a5adb8;font-size:12px;font-style:italic} .trend{font-size:12px;font-weight:600} .up{color:#ff8c1a} .down{color:#58a6ff} .flat{color:#8b949e} .path{font-size:12px;color:#c9d1d9}
   .cell .t { font-weight:600; font-size:13px; }
   .cell .d { color:var(--muted); font-size:12px; }
   .warn { color:var(--ext); font-size:12px; font-weight:600; }
@@ -85,6 +85,17 @@
       </div>
       <div class="d sub">Rain and snow are split per pixel from model surface temperature (HRRR over the US), so a snow band no longer looks like a line of storms.</div>
       <div class="row">
+        <label><input type="checkbox" id="showVel"> Velocity</label>
+        <select id="velProd"><option value="N0U">Base velocity</option><option value="N0S">Storm-relative</option></select>
+        <select id="velSite"><option value="auto">Nearest radar</option></select>
+      </div>
+      <div class="row vel-legend" id="velLegend" style="display:none">
+        <span style="background:linear-gradient(90deg,#00ff6a,#00602a)"></span><label>toward the radar</label>
+        <span style="background:linear-gradient(90deg,#6a0000,#ff2020)"></span><label>away</label>
+        <label>· bright green beside bright red (a couplet) = rotation</label>
+      </div>
+      <div class="d sub" id="velInfo"></div>
+      <div class="row">
         <label><input type="checkbox" id="showAlerts" checked> Warnings</label>
         <label><input type="checkbox" id="showCells" checked> Storm cells</label>
         <label><input type="checkbox" id="showPaths" checked> Paths</label>
@@ -114,6 +125,8 @@
         </select>
       </div>
     </div>
+
+    <div id="torList"></div>
 
     <div class="sec">
       <div class="row" style="justify-content:space-between">
@@ -168,6 +181,7 @@ try { $("server").value = SERVER; } catch (e) {}
 const US_BBOX = [-180, 15, -60, 72];   // lower 48, Alaska, Hawaii, Puerto Rico
 const map = L.map("map", { zoomControl: true, minZoom: 3, maxZoom: 12, maxBounds: [[5, -190], [78, -45]], maxBoundsViscosity: 0.8 }).setView([33.9, -98.5], 6);
 map.createPane("radar"); map.getPane("radar").style.zIndex = 300;
+map.createPane("vel"); map.getPane("vel").style.zIndex = 320;
 map.createPane("labels"); map.getPane("labels").style.zIndex = 450; map.getPane("labels").style.pointerEvents = "none";
 // Background maps. CARTO (with key) is the default; Esri and OpenStreetMap need no key and are there as backups.
 const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/";
@@ -193,7 +207,7 @@ let BASE_ID = "carto"; try { BASE_ID = localStorage.getItem("wr_base") || "carto
 setBasemap(BASE_ID);
 
 const alertLayer = L.geoJSON(null, {
-  style: f => ({ color: alertColour(f.properties), weight: 2, fillOpacity: 0.12 }),
+  style: f => isTor(f.properties) ? { color: alertColour(f.properties), weight: 4, fillOpacity: 0.22 } : { color: alertColour(f.properties), weight: 2, fillOpacity: 0.12 },
   onEachFeature: (f, l) => l.bindPopup(() => alertPopup(f.properties), { maxWidth: 320 })
 }).addTo(map);
 const cellLayer = L.layerGroup().addTo(map);
@@ -264,7 +278,8 @@ async function loadFrames() {
 /* ---------- warnings ---------- */
 function alertColour(p) {
   const t = (p.title || "").toLowerCase(), s = (p.severity || "").toLowerCase();
-  if (t.includes("tornado warning") || t.includes("tornado emergency")) return "#ff2d55";
+  if (t.includes("tornado emergency") || /TORNADO EMERGENCY/.test(p.description || "")) return "#ff00ff";
+  if (t.includes("tornado warning")) return "#ff2d55";
   if (t.includes("severe thunderstorm warning")) return "#ffb000";
   if (t.includes("flash flood")) return "#22d36b";
   if (t.includes("tornado watch")) return "#ffef5a";
@@ -287,8 +302,87 @@ async function loadAlerts() {
     gj.features = (gj.features || []).filter(f => /\bby NWS\b/.test((f.properties || {}).title || ""));
     alerts = gj.features;
     alertLayer.addData(gj);
+    // Tornado warnings sit on top of every other polygon
+    alertLayer.eachLayer(l => { if (l.feature && isTor(l.feature.properties) && l.bringToFront) l.bringToFront(); });
   } catch (e) { setStatus("Warnings unavailable: " + e.message, true); }
 }
+/* ---------- tornado warnings first ---------- */
+const isTor = p => /tornado (warning|emergency)/i.test((p && p.title) || "");
+function torRank(p) {
+  const t = ((p.title || "") + " " + (p.description || "")).toUpperCase();
+  if (/TORNADO EMERGENCY/.test(t)) return { r: 3, tag: "TORNADO EMERGENCY" };
+  if (/PARTICULARLY DANGEROUS SITUATION/.test(t)) return { r: 2, tag: "PDS: particularly dangerous" };
+  if (/TORNADO\.\.\.OBSERVED|CONFIRMED TORNADO|TORNADO WAS (REPORTED|OBSERVED|CONFIRMED)/.test(t)) return { r: 1, tag: "Tornado observed" };
+  return { r: 0, tag: "Radar indicated" };
+}
+function centroidOf(g) {
+  if (!g) return null;
+  const rings = g.type === "Polygon" ? [g.coordinates[0]] : g.type === "MultiPolygon" ? g.coordinates.map(p => p[0]) : [];
+  let la = 0, lo = 0, n = 0; rings.forEach(r => r.forEach(([x, y]) => { lo += x; la += y; n++; }));
+  return n ? [la / n, lo / n] : null;
+}
+let torItems = [];
+function renderTornado() {
+  torItems = alerts.filter(f => isTor(f.properties)).map(f => ({ f, ...torRank(f.properties), c: centroidOf(f.geometry) })).filter(x => x.c)
+    .sort((a, b) => b.r - a.r || Date.parse(b.f.properties.expires || 0) - Date.parse(a.f.properties.expires || 0));
+  const n = torItems.length;
+  document.title = n ? `🌪 ${n} · US Radar` : "US Radar";
+  if (!n) { $("torList").innerHTML = ""; return; }
+  $("torList").innerHTML = `<div class="sec torsec"><div class="row"><b>🌪 Tornado warnings: ${n}</b></div><div class="d sub">Worst first. Tap one to fly there with velocity from the nearest radar.</div></div>` +
+    torItems.map((x, i) => {
+      const p = x.f.properties, m = dmaAt(x.c[0], x.c[1]), site = nearestSite(x.c[0], x.c[1]);
+      const exp = p.expires ? new Date(p.expires).toLocaleTimeString("en-AU", { timeZone: "Australia/Sydney", hour: "numeric", minute: "2-digit" }) : "";
+      const office = ((p.title || "").match(/by NWS (.+)$/) || [])[1] || "";
+      return `<div class="cell" data-t="${i}"><div class="badge ${x.r === 3 ? "b-tore" : "b-tor"}">${x.r === 3 ? "EMRG" : x.r === 2 ? "PDS" : x.r === 1 ? "OBS" : "TOR"}</div><div>
+        <div class="t">${esc(x.tag)}${m ? " · " + mktLink(m) : ""}</div>
+        <div class="d">${esc((p.regions || "").slice(0, 140))}</div>
+        <div class="d">${exp ? `until ${exp} Sydney` : ""}${office ? ` · NWS ${esc(office)}` : ""}${site ? ` · radar ${site}` : ""}</div></div></div>`;
+    }).join("");
+  [...$("torList").querySelectorAll(".cell[data-t]")].forEach(el => el.onclick = () => {
+    const x = torItems[+el.dataset.t];
+    const lyr = []; alertLayer.eachLayer(l => { if (l.feature === x.f) lyr.push(l); });
+    if (lyr[0] && lyr[0].getBounds) map.fitBounds(lyr[0].getBounds().pad(0.6), { maxZoom: 10 }); else map.flyTo(x.c, 9);
+    showVelAt(x.c[0], x.c[1]);
+    if (lyr[0]) lyr[0].openPopup(x.c);
+  });
+}
+
+/* ---------- velocity (single radar, NWS Level III via the Iowa Environmental Mesonet) ---------- */
+const NEXRAD = {"KABR":[45.456,-98.413],"KABX":[35.15,-106.823],"KAKQ":[36.984,-77.007],"KAMA":[35.233,-101.709],"KAMX":[25.611,-80.413],"KAPX":[44.907,-84.72],"KARX":[43.823,-91.191],"KATX":[48.195,-122.494],"KBBX":[39.496,-121.632],"KBGM":[42.2,-75.985],"KBHX":[40.498,-124.292],"KBIS":[46.771,-100.76],"KBLX":[45.854,-108.606],"KBMX":[33.172,-86.77],"KBOX":[41.956,-71.138],"KBRO":[25.916,-97.419],"KBUF":[42.949,-78.737],"KBYX":[24.597,-81.703],"KCAE":[33.949,-81.119],"KCBW":[46.039,-67.807],"KCBX":[43.491,-116.234],"KCCX":[40.923,-78.004],"KCLE":[41.413,-81.86],"KCLX":[32.656,-81.042],"KCRI":[35.238,-97.46],"KCRP":[27.784,-97.511],"KCXX":[44.511,-73.166],"KCYS":[41.152,-104.806],"KDAX":[38.501,-121.677],"KDDC":[37.761,-99.968],"KDFX":[29.273,-100.28],"KDGX":[32.28,-89.984],"KDIX":[39.947,-74.411],"KDLH":[46.837,-92.21],"KDMX":[41.731,-93.723],"KDOX":[38.826,-75.44],"KDTX":[42.7,-83.472],"KDVN":[41.612,-90.581],"KDYX":[32.538,-99.254],"KEAX":[38.81,-94.264],"KEMX":[31.894,-110.63],"KENX":[42.586,-74.064],"KEOX":[31.46,-85.459],"KEPZ":[31.873,-106.698],"KESX":[35.701,-114.891],"KEVX":[30.564,-85.921],"KEWX":[29.704,-98.028],"KEYX":[35.098,-117.56],"KFCX":[37.024,-80.274],"KFDR":[34.362,-98.976],"KFDX":[34.635,-103.629],"KFFC":[33.363,-84.566],"KFSD":[43.588,-96.729],"KFSX":[34.574,-111.198],"KFTG":[39.787,-104.545],"KFWS":[32.573,-97.303],"KGGW":[48.206,-106.624],"KGJX":[39.062,-108.213],"KGLD":[39.367,-101.7],"KGRB":[44.498,-88.111],"KGRK":[30.722,-97.383],"KGRR":[42.894,-85.545],"KGSP":[34.883,-82.22],"KGWX":[33.897,-88.329],"KGYX":[43.891,-70.257],"KHDC":[30.519,-90.407],"KHDX":[33.076,-106.122],"KHGX":[29.472,-95.079],"KHNX":[36.314,-119.631],"KHPX":[36.737,-87.285],"KHTX":[34.931,-86.084],"KICT":[37.654,-97.442],"KICX":[37.591,-112.862],"KILN":[39.42,-83.822],"KILX":[40.151,-89.337],"KIND":[39.708,-86.28],"KINX":[36.175,-95.564],"KIWA":[33.289,-111.669],"KIWX":[41.409,-85.7],"KJAX":[30.484,-81.702],"KJGX":[32.675,-83.351],"KJKL":[37.591,-83.313],"KLBB":[33.654,-101.814],"KLCH":[30.125,-93.216],"KLGX":[47.116,-124.107],"KLIX":[30.337,-89.825],"KLNX":[41.958,-100.576],"KLOT":[41.604,-88.085],"KLRX":[40.74,-116.803],"KLSX":[38.699,-90.683],"KLTX":[33.989,-78.429],"KLVX":[37.975,-85.944],"KLWX":[38.976,-77.488],"KLZK":[34.836,-92.262],"KMAF":[31.943,-102.189],"KMAX":[42.081,-122.716],"KMBX":[48.392,-100.864],"KMHX":[34.776,-76.876],"KMKX":[42.968,-88.551],"KMLB":[28.113,-80.654],"KMOB":[30.679,-88.24],"KMPX":[44.849,-93.565],"KMQT":[46.531,-87.548],"KMRX":[36.168,-83.402],"KMSX":[47.041,-113.986],"KMTX":[41.263,-112.447],"KMUX":[37.155,-121.897],"KMVX":[47.528,-97.325],"KMXX":[32.537,-85.79],"KNKX":[32.919,-117.042],"KNQA":[35.345,-89.873],"KOAX":[41.32,-96.366],"KOHX":[36.247,-86.562],"KOKX":[40.866,-72.864],"KOTX":[47.681,-117.626],"KPAH":[37.068,-88.772],"KPBZ":[40.532,-80.218],"KPDT":[45.691,-118.853],"KPOE":[31.155,-92.976],"KPUX":[38.459,-104.181],"KRAX":[35.665,-78.49],"KRGX":[39.754,-119.461],"KRIW":[43.066,-108.477],"KRLX":[38.312,-81.724],"KRTX":[45.715,-122.964],"KSFX":[43.106,-112.685],"KSGF":[37.235,-93.4],"KSHV":[32.451,-93.841],"KSJT":[31.371,-100.492],"KSOX":[33.818,-117.635],"KSRX":[35.291,-94.362],"KTBW":[27.705,-82.402],"KTFX":[47.46,-111.384],"KTLH":[30.398,-84.329],"KTLX":[35.333,-97.278],"KTWX":[38.997,-96.233],"KTYX":[43.756,-75.68],"KUDX":[44.125,-102.829],"KUEX":[40.321,-98.442],"KVAX":[30.89,-83.002],"KVBX":[34.838,-120.396],"KVNX":[36.741,-98.127],"KVTX":[34.412,-119.179],"KVWX":[38.26,-87.725],"KYUX":[32.495,-114.656],"PABC":[60.793,-161.874],"PACG":[56.853,-135.529],"PAEC":[64.511,-165.295],"PAHG":[60.726,-151.351],"PAIH":[59.462,-146.301],"PAKC":[58.679,-156.629],"PAPD":[65.036,-147.499],"PGUA":[13.454,144.808],"PHKI":[21.894,-159.552],"PHKM":[20.126,-155.778],"PHMO":[21.133,-157.18],"PHWA":[19.095,-155.569]};
+function nearestSite(lat, lon) {
+  let best = null, bd = Infinity;
+  for (const [k, ll] of Object.entries(NEXRAD)) { const d = distKm([lat, lon], ll); if (d < bd) { bd = d; best = k; } }
+  return bd <= 460 ? best : null;
+}
+let velLayer = null, velRing = null, velKey = "";
+function velSiteNow() {
+  const v = $("velSite").value;
+  if (v !== "auto") return v;
+  const c = map.getCenter(); return nearestSite(c.lat, c.lng);
+}
+function updateVelocity(force) {
+  const on = $("showVel").checked;
+  $("velLegend").style.display = on ? "" : "none";
+  if (!on) { if (velLayer) map.removeLayer(velLayer); if (velRing) map.removeLayer(velRing); velLayer = velRing = null; velKey = ""; $("velInfo").textContent = ""; return; }
+  const site = velSiteNow(), prod = $("velProd").value;
+  if (!site) { $("velInfo").textContent = "No NEXRAD radar within range of the map centre."; return; }
+  const key = site + prod;
+  if (key === velKey && !force) return;
+  velKey = key;
+  if (velLayer) map.removeLayer(velLayer); if (velRing) map.removeLayer(velRing);
+  const bust = Math.floor(Date.now() / 120000);   // new scans roughly every few minutes
+  velLayer = L.tileLayer(`https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/ridge::${site.slice(1)}-${prod}-0/{z}/{x}/{y}.png?t=${bust}`,
+    { pane: "vel", opacity: 0.85, maxZoom: 12, maxNativeZoom: 12, tileSize: 256, attribution: "Velocity: NWS NEXRAD via Iowa Environmental Mesonet" }).addTo(map);
+  velRing = L.circle(NEXRAD[site], { radius: 230000, color: "#8b949e", weight: 1, dashArray: "4 6", fill: false, interactive: false }).addTo(map);
+  $("velInfo").textContent = `${site} ${prod === "N0U" ? "base velocity" : "storm-relative velocity"} (latest scan, about 230 km range shown by the dashed ring). Velocity is one radar at a time: rotation shows best within about 100 km of the radar.`;
+}
+function showVelAt(lat, lon) {
+  const site = nearestSite(lat, lon); if (!site) return;
+  $("showVel").checked = true; $("velSite").value = site;
+  if ($("velProd").value === "N0U") $("velProd").value = "N0S";   // storm-relative shows a couplet more clearly
+  updateVelocity();
+}
+
 function alertInView(f) {
   const b = map.getBounds(), g = f.geometry; if (!g) return false;
   const rings = g.type === "Polygon" ? [g.coordinates[0]] : g.type === "MultiPolygon" ? g.coordinates.map(p => p[0]) : [];
@@ -610,7 +704,8 @@ async function loadCells() {
     // Rain or snow from the radar's own per-pixel split
     await classifyPrecip(cells);
     cells.forEach(applyPrecip);
-    cells.sort((a, b) => tier(a) - tier(b) || b.max_dbz - a.max_dbz || b.area_km2 - a.area_km2);
+    const torIn = c => alertsAt(c.lon, c.lat).some(t => /Tornado (Warning|Emergency)/.test(t)) ? 0 : 1;
+    cells.sort((a, b) => tier(a) - tier(b) || torIn(a) - torIn(b) || b.max_dbz - a.max_dbz || b.area_km2 - a.area_km2);
   } catch (e) { setStatus("Storm cells unavailable: " + e.message, true); }
   drawCells();
 }
@@ -645,7 +740,7 @@ function motionText(c) {
 }
 function cellPopup(c) {
   const w = alertsAt(c.lon, c.lat);
-  return `<b>${LABEL[c.lvl]}</b>${c.snowNote ? `<br><span class="snow">❄ ${esc(c.snowNote)}</span>` : ""}<br>${esc(c.region || "")}<br>${c.max_dbz} dBZ · ${Math.round(c.area_km2)} km²<br>${motionText(c)}${c.flag ? `<br><i>${esc(c.flag)}</i>` : `<br><span class="trend ${trend(c).cls}">${esc(trend(c).txt)}</span>${moving(c) ? `<br>${esc(pathText(c))}` : ""}`}${[strikeText(c), dmaText(c)].filter(Boolean).map(x => "<br>" + x).join("")}${w.length ? `<br><span style="color:#ff3b5c">Inside: ${esc(w.join(", "))}</span>` : ""}`;
+  return `<b>${LABEL[c.lvl]}</b>${c.snowNote ? `<br><span class="snow">❄ ${esc(c.snowNote)}</span>` : ""}<br>${esc(c.region || "")}<br>${c.max_dbz} dBZ · ${Math.round(c.area_km2)} km²<br>${motionText(c)}${c.flag ? `<br><i>${esc(c.flag)}</i>` : `<br><span class="trend ${trend(c).cls}">${esc(trend(c).txt)}</span>${moving(c) ? `<br>${esc(pathText(c))}` : ""}`}${[strikeText(c), dmaText(c)].filter(Boolean).map(x => "<br>" + x).join("")}${w.length ? `<br><span style="color:#ff3b5c">Inside: ${esc(w.join(", "))}</span>` : ""}${!c.flag && c.lvl !== "snw" && nearestSite(c.lat, c.lon) ? `<br><button class="linkbtn" onclick="showVelAt(${c.lat},${c.lon})">Show velocity (${nearestSite(c.lat, c.lon)})</button>` : ""}`;
 }
 function visibleCells() {
   const b = map.getBounds();
@@ -759,8 +854,11 @@ async function refreshAll() {
   setStatus("Updating…");
   try {
     await loadFrames();
-    await Promise.all([loadAlerts(), loadCells(), loadLightning()]);
+    await loadAlerts();
+    await Promise.all([loadCells(), loadLightning()]);
     rankMarkets();
+    renderTornado();
+    updateVelocity(true);
     const n = cells.filter(c => c.lvl === "ext" || c.lvl === "sev").length, fl = cells.filter(c => c.flag).length;
     const sn = cells.filter(c => c.lvl === "snw").length, ts = cells.filter(c => c.lvl === "tsn").length;
     const snowTxt = ptypeOK === false ? " · rain/snow split unavailable (tiles couldn't be read), using the winter guess" : (sn || ts) ? ` · ${sn} snow band${sn === 1 ? "" : "s"}${ts ? `, ${ts} thundersnow` : ""}` : "";
@@ -773,7 +871,11 @@ $("play").onclick = play;
 $("slider").oninput = e => showFrame(+e.target.value);
 $("scheme").onchange = e => { scheme = +e.target.value; try { localStorage.setItem("wr_scheme", scheme); } catch (x) {} clearLayers(); showFrame(idx); };
 $("nowcast").onchange = () => loadFrames().catch(e => setStatus(e.message, true));
-$("showAlerts").onchange = loadAlerts;
+$("showAlerts").onchange = () => loadAlerts().then(renderTornado);
+Object.keys(NEXRAD).sort().forEach(k => $("velSite").add(new Option(k, k)));
+$("showVel").onchange = () => updateVelocity();
+$("velProd").onchange = () => updateVelocity();
+$("velSite").onchange = () => updateVelocity();
 $("showCells").onchange = drawCells;
 try { $("snowTiles").checked = localStorage.getItem("wr_snow") !== "0"; } catch (x) {}
 $("snowTiles").onchange = () => { try { localStorage.setItem("wr_snow", $("snowTiles").checked ? "1" : "0"); } catch (x) {} clearLayers(); showFrame(idx); };
@@ -787,7 +889,7 @@ $("refresh").onclick = refreshAll;
 $("jump").onchange = e => { if (!e.target.value) return; const [la, lo, z] = e.target.value.split(",").map(Number); map.flyTo([la, lo], z); e.target.value = ""; };
 $("setServer").onclick = () => { SERVER = $("server").value.trim().replace(/\/$/, ""); try { localStorage.setItem("wr_server", SERVER); } catch (x) {} meta = null; $("scheme").innerHTML = ""; refreshAll(); };
 let moveT = null;
-map.on("moveend", () => { renderList(); clearTimeout(moveT); moveT = setTimeout(loadLightning, 600); });
+map.on("moveend", () => { renderList(); clearTimeout(moveT); moveT = setTimeout(loadLightning, 600); if ($("velSite").value === "auto") updateVelocity(); });
 document.addEventListener("keydown", e => {
   if (e.target.tagName === "INPUT" && e.target.type === "text") return;
   if (e.key === " ") { e.preventDefault(); play(); }
