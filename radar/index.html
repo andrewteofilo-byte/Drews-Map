@@ -38,7 +38,7 @@
   .cell { padding:8px 14px; border-bottom:1px solid #1f252e; cursor:pointer; display:flex; gap:10px; align-items:flex-start; }
   .cell:hover { background:#1c222b; }
   .badge { min-width:46px; text-align:center; border-radius:5px; padding:2px 4px; font-weight:700; font-size:12px; color:#0d1117; }
-  .b-ext{background:var(--ext)} .b-sev{background:var(--sev)} .b-str{background:var(--str)} .b-mod{background:var(--mod)} .b-clu{background:#6e7681;color:#fff} .flag{color:#a5adb8;font-size:12px;font-style:italic} .trend{font-size:12px;font-weight:600} .up{color:#ff8c1a} .down{color:#58a6ff} .flat{color:#8b949e} .path{font-size:12px;color:#c9d1d9}
+  .b-ext{background:var(--ext)} .b-sev{background:var(--sev)} .b-str{background:var(--str)} .b-mod{background:var(--mod)} .b-clu{background:#6e7681;color:#fff} .b-snw{background:#79c0ff} .b-tsn{background:#d2a8ff} .snow{color:#79c0ff;font-size:12px;font-weight:600} .flag{color:#a5adb8;font-size:12px;font-style:italic} .trend{font-size:12px;font-weight:600} .up{color:#ff8c1a} .down{color:#58a6ff} .flat{color:#8b949e} .path{font-size:12px;color:#c9d1d9}
   .cell .t { font-weight:600; font-size:13px; }
   .cell .d { color:var(--muted); font-size:12px; }
   .warn { color:var(--ext); font-size:12px; font-weight:600; }
@@ -81,6 +81,10 @@
         <label><input type="checkbox" id="nowcast"> +60 min forecast</label>
       </div>
       <div class="row">
+        <label><input type="checkbox" id="snowTiles" checked> Snow in its own colours</label>
+      </div>
+      <div class="d sub">Rain and snow are split per pixel from model surface temperature (HRRR over the US), so a snow band no longer looks like a line of storms.</div>
+      <div class="row">
         <label><input type="checkbox" id="showAlerts" checked> Warnings</label>
         <label><input type="checkbox" id="showCells" checked> Storm cells</label>
         <label><input type="checkbox" id="showPaths" checked> Paths</label>
@@ -122,6 +126,10 @@
         <span style="background:var(--str)"></span><label>55+ strong</label>
         <span style="background:var(--mod)"></span><label>50+</label>
         <span style="background:#6e7681"></span><label>? likely false echo</label>
+      </div>
+      <div class="row legend">
+        <span style="background:#79c0ff"></span><label>❄ snow or mix (not a thunderstorm)</label>
+        <span style="background:#d2a8ff"></span><label>⚡❄ thundersnow</label>
       </div>
       <div class="row">
         <button id="copy">Copy storm report</button>
@@ -192,6 +200,7 @@ const cellLayer = L.layerGroup().addTo(map);
 const lightningLayer = L.layerGroup().addTo(map);
 
 let meta = null, frames = [], layers = {}, idx = 0, timer = null, scheme = 6;
+const snowOn = () => { const el = document.getElementById("snowTiles"); return !el || el.checked; };
 let cells = [], alerts = [];
 
 function setStatus(msg, err) { const s = $("status"); s.textContent = msg; s.className = err ? "err" : ""; }
@@ -210,7 +219,7 @@ const fmtTime = t => {
 /* ---------- radar animation ---------- */
 function tileUrl(f) {
   const host = (meta && meta.host && !/localhost/.test(meta.host)) ? meta.host : SERVER;
-  return `${host}${f.path}/256/{z}/{x}/{y}/${scheme}/1_1.png`;
+  return `${host}${f.path}/256/{z}/{x}/{y}/${scheme}/1_${snowOn() ? 1 : 0}.png`;
 }
 function buildLayer(f) {
   return L.tileLayer(tileUrl(f), { pane: "radar", opacity: 0, maxNativeZoom: 12, maxZoom: 12, tileSize: 256 });
@@ -288,8 +297,9 @@ function alertInView(f) {
 
 /* ---------- storm cells ---------- */
 function level(dbz) { return dbz >= 65 ? "ext" : dbz >= 60 ? "sev" : dbz >= 55 ? "str" : dbz >= 50 ? "mod" : null; }
-const LABEL = { ext: "Extreme core, large hail likely", sev: "Severe core, hail likely", str: "Strong storm", mod: "Moderate storm", clu: "Likely false echo" };
-const COLOUR = { ext: "#ff3b5c", sev: "#ff8c1a", str: "#ffd21a", mod: "#3ddc84", clu: "#8b949e" };
+const LABEL = { ext: "Extreme core, large hail likely", sev: "Severe core, hail likely", str: "Strong storm", mod: "Moderate storm", clu: "Likely false echo",
+  snw: "Snow band, not a thunderstorm", tsn: "Thundersnow: lightning in snow" };
+const COLOUR = { ext: "#ff3b5c", sev: "#ff8c1a", str: "#ffd21a", mod: "#3ddc84", clu: "#8b949e", snw: "#79c0ff", tsn: "#d2a8ff" };
 // Strong radar returns that probably aren't real storms.
 function winterAt(lat) { const m = new Date().getUTCMonth() + 1; return lat >= 0 ? (m >= 11 || m <= 3) : (m >= 5 && m <= 9); }
 function clutterReason(c) {
@@ -518,6 +528,68 @@ function trend(c) {
   return { cls: "flat", txt: `► Steady over ${mins} min (${d >= 0 ? "+" : ""}${d} dBZ${da ? `, area ${da > 0 ? "+" : ""}${da}%` : ""})`, d };
 }
 
+/* ---------- rain or snow at each storm ---------- */
+// LibreWXR draws snow in its own colours when a tile asks for snow=1. Reading the same tile with snow on and off,
+// the pixels that change colour are the ones it classed as snow (HRRR 2 m temperature over the US).
+const PT_ZOOM = 7, tilePix = new Map();
+function tilePixels(url) {
+  if (!tilePix.has(url)) tilePix.set(url, (async () => {
+    const r = await fetch(url, { mode: "cors" });
+    if (!r.ok) throw new Error("tile " + r.status);
+    const bmp = await createImageBitmap(await r.blob());
+    const cv = document.createElement("canvas"); cv.width = bmp.width; cv.height = bmp.height;
+    const cx = cv.getContext("2d", { willReadFrequently: true }); cx.drawImage(bmp, 0, 0);
+    return cx.getImageData(0, 0, cv.width, cv.height);
+  })());
+  return tilePix.get(url);
+}
+function tileXY(lat, lon, z) {
+  const n = 2 ** z, lr = lat * Math.PI / 180;
+  return [(lon + 180) / 360 * n, (1 - Math.log(Math.tan(lr) + 1 / Math.cos(lr)) / Math.PI) / 2 * n];
+}
+async function precipType(c, f) {
+  const [x, y] = tileXY(c.lat, c.lon, PT_ZOOM), tx = Math.floor(x), ty = Math.floor(y);
+  const host = (meta && meta.host && !/localhost/.test(meta.host)) ? meta.host : SERVER;
+  const base = `${host}${f.path}/256/${PT_ZOOM}/${tx}/${ty}/${scheme}/1_`;
+  const [a, b] = await Promise.all([tilePixels(base + "1.png"), tilePixels(base + "0.png")]);
+  const W = a.width, H = a.height, px = Math.floor((x - tx) * W), py = Math.floor((y - ty) * H);
+  const kmPerPx = 40075 * Math.cos(c.lat * Math.PI / 180) / (2 ** PT_ZOOM * W);
+  const R = Math.max(2, Math.min(10, Math.round(Math.sqrt(c.area_km2 / Math.PI) / kmPerPx)));
+  let snow = 0, wet = 0;
+  for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+    const sx = px + dx, sy = py + dy; if (sx < 0 || sy < 0 || sx >= W || sy >= H || dx * dx + dy * dy > R * R) continue;
+    const i = (sy * W + sx) * 4; if (a.data[i + 3] < 40 && b.data[i + 3] < 40) continue;
+    const d = Math.abs(a.data[i] - b.data[i]) + Math.abs(a.data[i + 1] - b.data[i + 1]) + Math.abs(a.data[i + 2] - b.data[i + 2]) + Math.abs(a.data[i + 3] - b.data[i + 3]);
+    if (d > 30) snow++; else wet++;
+  }
+  if (snow + wet < 4) return null;
+  const share = snow / (snow + wet);
+  return share >= 0.6 ? "snow" : share >= 0.2 ? "mix" : "rain";
+}
+let ptypeOK = null;   // null = not tried yet, false = tiles couldn't be read (so the old winter guess is used)
+async function classifyPrecip(list) {
+  const past = (meta && meta.radar && meta.radar.past) || [], f = past[past.length - 1];
+  if (!f) return;
+  let ok = 0, fail = 0;
+  await Promise.all(list.slice(0, 80).map(async c => {
+    try { c.ptype = await precipType(c, f); ok++; } catch (e) { c.ptype = null; fail++; }
+  }));
+  ptypeOK = ok > 0 ? true : fail ? false : ptypeOK;
+  if (tilePix.size > 400) tilePix.clear();
+}
+function applyPrecip(c) {
+  if (c.ptype !== "snow" && c.ptype !== "mix") return;
+  // A real clutter flag (stationary blob, tiny spike) stays; the old winter bright-band guess is replaced by the real split
+  if (c.flag && !/bright band/.test(c.flag)) return;
+  const n = STRIKES ? (STRIKES.per.has(c) ? STRIKES.per.get(c) : countIn(c, STRIKES.grid)) : 0;
+  c.flag = null;
+  if (n > 0) { c.lvl = "tsn"; c.snowNote = `Thundersnow: ${c.ptype === "mix" ? "rain-snow mix" : "snow"} with lightning, heavy rates likely`; }
+  else { c.lvl = "snw"; c.snowNote = c.ptype === "mix"
+    ? "Rain and snow mixed: the strong return is mostly wet, melting snow (bright band), not a thunderstorm"
+    : "Snow: dBZ reads high for snow (wet flakes light up the radar), so this is a heavy snow band, not a thunderstorm"; }
+}
+const tier = c => c.flag ? 2 : c.lvl === "snw" ? 1 : 0;
+
 async function loadCells() {
   cellLayer.clearLayers(); cells = [];
   await dmaReady;
@@ -535,7 +607,10 @@ async function loadCells() {
     await loadStrikes();
     // Lightning proves a real thunderstorm, so it overrides the winter bright-band guess
     for (const c of cells) if (c.flag && /^Strong return at mid-high latitude/.test(c.flag) && STRIKES && countIn(c, STRIKES.grid) > 0) { c.flag = null; c.lvl = c.real; }
-    cells.sort((a, b) => (!!a.flag - !!b.flag) || b.max_dbz - a.max_dbz || b.area_km2 - a.area_km2);
+    // Rain or snow from the radar's own per-pixel split
+    await classifyPrecip(cells);
+    cells.forEach(applyPrecip);
+    cells.sort((a, b) => tier(a) - tier(b) || b.max_dbz - a.max_dbz || b.area_km2 - a.area_km2);
   } catch (e) { setStatus("Storm cells unavailable: " + e.message, true); }
   drawCells();
 }
@@ -543,7 +618,7 @@ function drawCells() {
   cellLayer.clearLayers();
   if (!$("showCells").checked) { renderList(); return; }
   for (const c of cells) {
-    const col = COLOUR[c.lvl], size = c.lvl === "ext" ? 22 : c.lvl === "sev" ? 18 : 14;
+    const col = COLOUR[c.lvl], size = c.lvl === "ext" ? 22 : c.lvl === "sev" || c.lvl === "tsn" ? 18 : 14;
     const arrow = c.motion_heading_deg != null && !c.flag
       ? `<line x1="16" y1="16" x2="16" y2="1" stroke="${col}" stroke-width="2.5" transform="rotate(${c.motion_heading_deg} 16 16)"/>` : "";
     const ring = c.flag
@@ -570,7 +645,7 @@ function motionText(c) {
 }
 function cellPopup(c) {
   const w = alertsAt(c.lon, c.lat);
-  return `<b>${LABEL[c.lvl]}</b><br>${esc(c.region || "")}<br>${c.max_dbz} dBZ · ${Math.round(c.area_km2)} km²<br>${motionText(c)}${c.flag ? `<br><i>${esc(c.flag)}</i>` : `<br><span class="trend ${trend(c).cls}">${esc(trend(c).txt)}</span>${moving(c) ? `<br>${esc(pathText(c))}` : ""}`}${[strikeText(c), dmaText(c)].filter(Boolean).map(x => "<br>" + x).join("")}${w.length ? `<br><span style="color:#ff3b5c">Inside: ${esc(w.join(", "))}</span>` : ""}`;
+  return `<b>${LABEL[c.lvl]}</b>${c.snowNote ? `<br><span class="snow">❄ ${esc(c.snowNote)}</span>` : ""}<br>${esc(c.region || "")}<br>${c.max_dbz} dBZ · ${Math.round(c.area_km2)} km²<br>${motionText(c)}${c.flag ? `<br><i>${esc(c.flag)}</i>` : `<br><span class="trend ${trend(c).cls}">${esc(trend(c).txt)}</span>${moving(c) ? `<br>${esc(pathText(c))}` : ""}`}${[strikeText(c), dmaText(c)].filter(Boolean).map(x => "<br>" + x).join("")}${w.length ? `<br><span style="color:#ff3b5c">Inside: ${esc(w.join(", "))}</span>` : ""}`;
 }
 function visibleCells() {
   const b = map.getBounds();
@@ -580,9 +655,9 @@ function renderList() {
   const list = visibleCells().slice(0, 60);
   $("list").innerHTML = list.length ? list.map((c, i) => {
     const w = alertsAt(c.lon, c.lat);
-    return `<div class="cell" data-i="${i}"><div class="badge b-${c.lvl}">${c.flag ? "?" : ""}${c.max_dbz}</div><div>
+    return `<div class="cell" data-i="${i}"><div class="badge b-${c.lvl}">${c.flag ? "?" : c.lvl === "snw" || c.lvl === "tsn" ? "❄" : ""}${c.max_dbz}</div><div>
       <div class="t">${esc(c.region || `${c.lat.toFixed(2)}, ${c.lon.toFixed(2)}`)}</div>
-      <div class="d">${LABEL[c.lvl]} · ${Math.round(c.area_km2)} km² · ${motionText(c)}</div>
+      <div class="d">${LABEL[c.lvl]} · ${Math.round(c.area_km2)} km² · ${motionText(c)}</div>${c.snowNote ? `<div class="snow">❄ ${esc(c.snowNote)}</div>` : ""}
       ${c.flag ? `<div class="flag">${esc(c.flag)}</div>` : `<div class="trend ${trend(c).cls}">${esc(trend(c).txt)}</div>${moving(c) ? `<div class="path">${esc(pathText(c))}</div>` : ""}`}${extrasHTML(c)}
       ${w.length ? `<div class="warn">${esc(w.join(" · "))}</div>` : ""}</div></div>`;
   }).join("") : `<div class="cell"><div class="d">No storms of 50 dBZ or more ${$("inView").checked ? "in this view" : "in the US"} right now.</div></div>`;
@@ -617,11 +692,11 @@ function distKm(a, b) {
 
 /* ---------- most active TV markets ---------- */
 let hot = [];
-const LVL_PTS = { ext: 8, sev: 5, str: 3, mod: 1 };
+const LVL_PTS = { ext: 8, sev: 5, str: 3, mod: 1, tsn: 6 };
 function rankMarkets() {
   const by = new Map();
   for (const c of cells) {
-    if (c.flag) continue;
+    if (c.flag || c.lvl === "snw") continue;   // snow bands aren't storms; thundersnow still counts
     const m = dmaAt(c.lat, c.lon); if (!m) continue;
     if (!by.has(m)) by.set(m, { m, cells: [], flashes: 0, tor: false, svr: false, score: 0 });
     const e = by.get(m), w = alertsAt(c.lon, c.lat).join(" ");
@@ -663,7 +738,7 @@ async function copyReport() {
   if (!list.length) lines.push("No storm cells of 50 dBZ or more in view.");
   list.forEach((c, i) => {
     const w = alertsAt(c.lon, c.lat);
-    lines.push(`${i + 1}. ${c.region || ""} (${c.lat.toFixed(2)}, ${c.lon.toFixed(2)}): ${c.max_dbz} dBZ, ${Math.round(c.area_km2)} km², ${motionText(c)}${c.flag ? " [FLAGGED: likely false echo]" : `; ${trend(c).txt}${moving(c) ? "; " + pathText(c, true) : ""}`}${[strikeText(c, true), dmaText(c, true)].filter(Boolean).map(x => "; " + x).join("")}${w.length ? "; inside " + w.join(", ") : ""}`);
+    lines.push(`${i + 1}. ${c.region || ""} (${c.lat.toFixed(2)}, ${c.lon.toFixed(2)}): ${c.max_dbz} dBZ, ${Math.round(c.area_km2)} km², ${motionText(c)}${c.lvl === "tsn" ? " [THUNDERSNOW]" : c.lvl === "snw" ? ` [${c.ptype === "mix" ? "RAIN-SNOW MIX" : "SNOW"}: not a thunderstorm]` : ""}${c.flag ? " [FLAGGED: likely false echo]" : `; ${trend(c).txt}${moving(c) ? "; " + pathText(c, true) : ""}`}${[strikeText(c, true), dmaText(c, true)].filter(Boolean).map(x => "; " + x).join("")}${w.length ? "; inside " + w.join(", ") : ""}`);
   });
   if (hot.length) {
     lines.push("", "Most active TV markets:");
@@ -687,7 +762,9 @@ async function refreshAll() {
     await Promise.all([loadAlerts(), loadCells(), loadLightning()]);
     rankMarkets();
     const n = cells.filter(c => c.lvl === "ext" || c.lvl === "sev").length, fl = cells.filter(c => c.flag).length;
-    setStatus(`Updated ${new Date().toLocaleTimeString("en-AU", { hour: "numeric", minute: "2-digit" })} · ${cells.length} storms of 50+ dBZ in the US, ${n} severe or extreme, ${fl} flagged as likely false echoes`);
+    const sn = cells.filter(c => c.lvl === "snw").length, ts = cells.filter(c => c.lvl === "tsn").length;
+    const snowTxt = ptypeOK === false ? " · rain/snow split unavailable (tiles couldn't be read), using the winter guess" : (sn || ts) ? ` · ${sn} snow band${sn === 1 ? "" : "s"}${ts ? `, ${ts} thundersnow` : ""}` : "";
+    setStatus(`Updated ${new Date().toLocaleTimeString("en-AU", { hour: "numeric", minute: "2-digit" })} · ${cells.length - sn} storms of 50+ dBZ in the US, ${n} severe or extreme, ${fl} flagged as likely false echoes${snowTxt}`);
   } catch (e) {
     setStatus(`Couldn't reach ${SERVER} (${e.message}). If you run LibreWXR yourself, put http://localhost:8080 in Server and press Use.`, true);
   }
@@ -698,6 +775,8 @@ $("scheme").onchange = e => { scheme = +e.target.value; try { localStorage.setIt
 $("nowcast").onchange = () => loadFrames().catch(e => setStatus(e.message, true));
 $("showAlerts").onchange = loadAlerts;
 $("showCells").onchange = drawCells;
+try { $("snowTiles").checked = localStorage.getItem("wr_snow") !== "0"; } catch (x) {}
+$("snowTiles").onchange = () => { try { localStorage.setItem("wr_snow", $("snowTiles").checked ? "1" : "0"); } catch (x) {} clearLayers(); showFrame(idx); };
 $("showLightning").onchange = loadLightning;
 $("inView").onchange = renderList;
 $("showPaths").onchange = drawCells;
