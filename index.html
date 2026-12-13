@@ -334,6 +334,21 @@ const IEM_CURRENT  = 'https://mesonet.agron.iastate.edu/json/ridge_current.py?pr
 const COUNTY_LINES = 'https://cdn.jsdelivr.net/npm/us-atlas@3/counties-10m.json'; // unprojected county outlines for the snippet
 // Snow and ice warnings get radar too. Most are drawn by county rather than as a storm
 // polygon, so their snippet frames the warned counties in the market instead.
+// Snow in its own colours, from the same LibreWXR radar as US Radar (rain and snow split per pixel)
+const LIBRE_SERVER = (() => { try { return localStorage.getItem('wr_server') || 'https://api.librewxr.net'; } catch(e){ return 'https://api.librewxr.net'; } })();
+let libreFrameP = null, libreFrameAt = 0;
+function loadLibreFrame(){
+  if (libreFrameP && Date.now() - libreFrameAt < 5 * 60000) return libreFrameP;
+  libreFrameAt = Date.now();
+  libreFrameP = fetch(LIBRE_SERVER + '/public/weather-maps.json', {cache:'no-store'}).then(r => r.ok ? r.json() : null).then(meta => {
+    const past = meta && meta.radar && meta.radar.past;
+    if (!past || !past.length) return null;
+    const f = past[past.length - 1];
+    const host = meta.host && !/localhost/.test(meta.host) ? meta.host : LIBRE_SERVER;
+    return {template: `${host}${f.path}/256/{z}/{x}/{y}/6/1_1.png`, time: f.time * 1000};
+  }).catch(() => null);
+  return libreFrameP;
+}
 const WINTER_RADAR = /^(Blizzard Warning|Snow Squall Warning|Winter Storm Warning|Ice Storm Warning|Lake Effect Snow Warning)$/;
 const RADAR_EVENTS = /^(Tornado Warning|Tornado Emergency|Severe Thunderstorm Warning|Flash Flood Warning|Flash Flood Emergency|Extreme Wind Warning|Special Weather Statement)$/;
 const SPC_CATS = [   // lowest to highest, SPC's standard colours
@@ -1324,6 +1339,8 @@ function radarSources(entry, centre, bbox, W, H, tick, scans, mode){
   // Skip a site whose latest scan is over 20 minutes old (radar down for maintenance, or a dead product)
   const fresh = (prod) => { const m = scans[prod]; if (!m) return {ok:true}; const t = m.get(id3); return {ok: !!t && Date.now() - t < 20 * 60000, t}; };
   const out = [];
+  if (WINTER_RADAR.test(entry.cls.event) && scans.LIBRE)
+    out.push({kind:'tiles', template: scans.LIBRE.template, label:'Radar with snow in its own colours (LibreWXR)', site: null, scan: scans.LIBRE.time, maxZ: 12});
   if (mode === 'vel' && canShowVelocity(entry)){
     const tdwr = nearestSite(centre, 'TDWR', 90);
     if (tdwr) out.push({kind:'wms', url: wms(tdwr.id.toLowerCase(), tdwr.id.toLowerCase() + '_bvel'), label:`Base velocity, ${tdwr.id} airport radar`, site: tdwr, vel:true});
@@ -1385,7 +1402,7 @@ function drawRadar(box, entry, scans){
       box.prepend(img);
     } else {
       // Map tiles covering the box
-      const z = Math.max(4, Math.min(11, Math.floor(Math.log2((2 * HALF) / (256 * sx / W)))));
+      const z = Math.max(4, Math.min(src.maxZ || 11, Math.floor(Math.log2((2 * HALF) / (256 * sx / W)))));
       const span = (2 * HALF) / 2 ** z;
       const tx0 = Math.floor((bbox[0] + HALF) / span), tx1 = Math.floor((bbox[2] + HALF) / span);
       const ty0 = Math.floor((HALF - bbox[3]) / span), ty1 = Math.floor((HALF - bbox[1]) / span);
@@ -1456,7 +1473,8 @@ function drawRadar(box, entry, scans){
 
 function fillRadars(list){
   const boxes = [...document.querySelectorAll('#pbody .radar[data-i]')];
-  Promise.all([radarSitesReady, loadScanTimes('N0S'), loadScanTimes('N0B'), loadCountyOutlines()]).then(([, n0s, n0b, counties]) => boxes.forEach(box => {
+  const needSnow = boxes.some(b => { const e = list[+b.dataset.i]; return e && WINTER_RADAR.test(e.cls.event); });
+  Promise.all([radarSitesReady, loadScanTimes('N0S'), loadScanTimes('N0B'), loadCountyOutlines(), needSnow ? loadLibreFrame() : null]).then(([, n0s, n0b, counties, libre]) => boxes.forEach(box => {
     if (!box.isConnected) return;       // the panel was redrawn in the meantime
     let entry = list[+box.dataset.i];
     if (entry && !entry.geom && WINTER_RADAR.test(entry.cls.event)){
@@ -1465,7 +1483,7 @@ function fillRadars(list){
       const polys = counties.filter(c => want.has(norm(c.id))).flatMap(c => c.geometry.type === 'Polygon' ? [c.geometry.coordinates] : c.geometry.coordinates);
       if (polys.length) entry = {...entry, geom: {type:'MultiPolygon', coordinates: polys}};
     }
-    if (entry && entry.geom) drawRadar(box, entry, {N0S: n0s, N0B: n0b});
+    if (entry && entry.geom) drawRadar(box, entry, {N0S: n0s, N0B: n0b, LIBRE: libre});
     else { box.insertAdjacentHTML('afterbegin', '<div class="wait">Radar image unavailable</div>'); if (box.nextElementSibling) box.nextElementSibling.textContent = 'No warning area to frame'; }
   }));
 }
