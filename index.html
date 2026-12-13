@@ -332,6 +332,9 @@ const LSR_URL      = 'https://mesonet.agron.iastate.edu/geojson/lsr.py?hours=3';
 const IEM_CURRENT  = 'https://mesonet.agron.iastate.edu/json/ridge_current.py?product=';  // latest scan time per site
 // N0U (the old base velocity) stopped in 2023; N0S storm-relative velocity and N0B super-res reflectivity are live
 const COUNTY_LINES = 'https://cdn.jsdelivr.net/npm/us-atlas@3/counties-10m.json'; // unprojected county outlines for the snippet
+// Snow and ice warnings get radar too. Most are drawn by county rather than as a storm
+// polygon, so their snippet frames the warned counties in the market instead.
+const WINTER_RADAR = /^(Blizzard Warning|Snow Squall Warning|Winter Storm Warning|Ice Storm Warning|Lake Effect Snow Warning)$/;
 const RADAR_EVENTS = /^(Tornado Warning|Tornado Emergency|Severe Thunderstorm Warning|Flash Flood Warning|Flash Flood Emergency|Extreme Wind Warning|Special Weather Statement)$/;
 const SPC_CATS = [   // lowest to highest, SPC's standard colours
   {code:'TSTM', name:'General thunderstorms', level:0, color:'#c1e9c1'},
@@ -1453,10 +1456,17 @@ function drawRadar(box, entry, scans){
 
 function fillRadars(list){
   const boxes = [...document.querySelectorAll('#pbody .radar[data-i]')];
-  Promise.all([radarSitesReady, loadScanTimes('N0S'), loadScanTimes('N0B')]).then(([, n0s, n0b]) => boxes.forEach(box => {
+  Promise.all([radarSitesReady, loadScanTimes('N0S'), loadScanTimes('N0B'), loadCountyOutlines()]).then(([, n0s, n0b, counties]) => boxes.forEach(box => {
     if (!box.isConnected) return;       // the panel was redrawn in the meantime
-    const entry = list[+box.dataset.i];
+    let entry = list[+box.dataset.i];
+    if (entry && !entry.geom && WINTER_RADAR.test(entry.cls.event)){
+      // County-based winter warning: use the warned counties in this market as the area
+      const want = new Set(entry.fips || []);
+      const polys = counties.filter(c => want.has(norm(c.id))).flatMap(c => c.geometry.type === 'Polygon' ? [c.geometry.coordinates] : c.geometry.coordinates);
+      if (polys.length) entry = {...entry, geom: {type:'MultiPolygon', coordinates: polys}};
+    }
     if (entry && entry.geom) drawRadar(box, entry, {N0S: n0s, N0B: n0b});
+    else { box.insertAdjacentHTML('afterbegin', '<div class="wait">Radar image unavailable</div>'); if (box.nextElementSibling) box.nextElementSibling.textContent = 'No warning area to frame'; }
   }));
 }
 
@@ -1523,7 +1533,7 @@ function renderPanel(id){
 
   const picked = pickedCounty && countyToMarket.get(pickedCounty) === id ? pickedCounty : null;
   const pickedName = picked ? `${countyName.get(picked) || picked} County` : '';
-  let radarCount = 0;
+  let radarCount = 0, winterCount = 0;
   // Most severe first. Between equally severe warnings: the clicked county's, then the higher
   // watchability score, then the most recent update.
   list.sort((a, b) => a.cls.p - b.cls.p
@@ -1545,7 +1555,7 @@ function renderPanel(id){
       ${wline}
       <p class="small">${mode === 'counties' ? '' : esc(names.join(', ')) + '<br>'}${esc(p.senderName || '')}</p>
       ${also}
-      ${geom && RADAR_EVENTS.test(cls.event) && radarCount++ < 3 ? `<div class="radar" data-i="${i}"></div><p class="rcap">Loading radar…</p>` : ''}
+      ${(WINTER_RADAR.test(cls.event) ? winterCount++ < 2 : geom && RADAR_EVENTS.test(cls.event) && radarCount++ < 3) ? `<div class="radar" data-i="${i}"></div><p class="rcap">Loading radar…</p>` : ''}
       ${p.description ? `<details><summary>Full text</summary><pre>${esc(p.description)}${p.instruction ? '\n\n' + esc(p.instruction) : ''}</pre></details>` : ''}
     </div>`;
   }).join('') : `<p class="later">No active NWS alerts at the levels shown.</p>`;
