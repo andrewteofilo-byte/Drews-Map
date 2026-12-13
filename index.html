@@ -163,6 +163,10 @@ pre.mdtext{white-space:pre-wrap;font-size:12.5px;line-height:1.4;background:var(
 .radar img{position:absolute;display:block;max-width:none}
 .radar svg{position:absolute;inset:0;width:100%;height:100%}
 .radar .wait{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--muted)}
+.radar .rmode{position:absolute;top:6px;right:6px;z-index:2;display:flex;border:1px solid var(--panel-edge);border-radius:4px;overflow:hidden;background:rgba(11,22,38,.88)}
+.radar .rmode button{font:inherit;font-size:11.5px;line-height:1;padding:5px 8px;border:0;background:transparent;color:var(--muted);cursor:pointer}
+.radar .rmode button+button{border-left:1px solid var(--panel-edge)}
+.radar .rmode button[aria-pressed="true"]{background:var(--panel-edge);color:var(--text)}
 .rcap{font-size:12.5px;color:var(--muted);margin:0 0 4px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .rcap a{color:var(--text)}
 .hidden-note{font-size:13px;color:var(--muted);margin:-6px 0 12px}
@@ -1305,14 +1309,19 @@ const R_EARTH = 6378137, HALF = Math.PI * R_EARTH;
 const merc = ([lon, lat]) => [R_EARTH * lon * Math.PI / 180, R_EARTH * Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360))];
 const unmerc = ([x, y]) => [x / R_EARTH * 180 / Math.PI, (2 * Math.atan(Math.exp(y / R_EARTH)) - Math.PI / 2) * 180 / Math.PI];
 
-function radarSources(entry, centre, bbox, W, H, tick, scans){
+// Which picture a snippet opens on: tornado warnings open on velocity (rotation),
+// severe thunderstorm warnings on plain radar (reflectivity). Each snippet has a switch.
+const canShowVelocity = entry => /^Tornado|Severe Thunderstorm/.test(entry.cls.event);
+const defaultRadarMode = entry => /^Tornado/.test(entry.cls.event) ? 'vel' : 'ref';
+
+function radarSources(entry, centre, bbox, W, H, tick, scans, mode){
   const wms = (ws, layer) => `${NOAA_RADAR}/${ws}/${layer}/ows?service=WMS&version=1.1.1&request=GetMap&layers=${layer}&styles=&format=image/png&transparent=true&srs=EPSG:3857&bbox=${bbox.join(',')}&width=${W*2}&height=${H*2}&t=${tick}`;
   const nexrad = nearestSite(centre, 'NEXRAD', 230);
   const id3 = nexrad && nexrad.id.slice(1);
   // Skip a site whose latest scan is over 20 minutes old (radar down for maintenance, or a dead product)
   const fresh = (prod) => { const m = scans[prod]; if (!m) return {ok:true}; const t = m.get(id3); return {ok: !!t && Date.now() - t < 20 * 60000, t}; };
   const out = [];
-  if (/^Tornado|Severe Thunderstorm/.test(entry.cls.event)){
+  if (mode === 'vel' && canShowVelocity(entry)){
     const tdwr = nearestSite(centre, 'TDWR', 90);
     if (tdwr) out.push({kind:'wms', url: wms(tdwr.id.toLowerCase(), tdwr.id.toLowerCase() + '_bvel'), label:`Base velocity, ${tdwr.id} airport radar`, site: tdwr, vel:true});
     const f = fresh('N0S');
@@ -1339,11 +1348,14 @@ function drawRadar(box, entry, scans){
   const bbox = [cx - sx/2, cy - sy/2, cx + sx/2, cy + sy/2];
   const px = ll => { const [x, y] = merc(ll); return [(x - bbox[0]) / sx * W, (bbox[3] - y) / sy * H]; };
   const centre = unmerc([cx, cy]);
-  const sources = radarSources(entry, centre, bbox, W, H, tick, scans);
+  let mode = canShowVelocity(entry) ? defaultRadarMode(entry) : 'ref';
+  let sources = radarSources(entry, centre, bbox, W, H, tick, scans, mode);
+  let gen = 0;   // bumped on each switch, so images still loading for the old picture are ignored
   const cap = box.nextElementSibling;
   const pct = (v, of) => (v / of * 100) + '%';
 
-  const tryNext = i => {
+  const tryNext = (i, g = gen) => {
+    if (g !== gen) return;
     box.querySelectorAll('img, .wait').forEach(n => n.remove());
     const src = sources[i];
     if (!src){
@@ -1354,6 +1366,7 @@ function drawRadar(box, entry, scans){
       return;
     }
     const done = () => {
+      if (g !== gen) return;
       const site = src.site;
       const age = src.scan ? Math.max(0, Math.round((Date.now() - src.scan) / 60000)) : null;
       cap.innerHTML = `<span>${esc(src.label)}${site ? `, ${Math.round(site.km)} km away` : ''}, ${age == null ? 'latest scan' : age < 1 ? 'scanned just now' : `scanned ${age} min ago`}</span>` +
@@ -1364,7 +1377,7 @@ function drawRadar(box, entry, scans){
       img.alt = src.label;
       Object.assign(img.style, {left:0, top:0, width:'100%', height:'100%'});
       img.onload = done;
-      img.onerror = () => tryNext(i + 1);
+      img.onerror = () => tryNext(i + 1, g);
       img.src = src.url;
       box.prepend(img);
     } else {
@@ -1380,7 +1393,7 @@ function drawRadar(box, entry, scans){
         const left = (tx * span - HALF - bbox[0]) / sx * W, top = (bbox[3] - (HALF - ty * span)) / sy * H, size = span / sx * W;
         Object.assign(img.style, {left: pct(left, W), top: pct(top, H), width: pct(size, W), height: pct(span / sy * H, H)});
         img.onload = () => { loaded++; if (loaded + failed === pending && loaded) done(); };
-        img.onerror = () => { failed++; if (failed === pending) tryNext(i + 1); else if (loaded + failed === pending) done(); };
+        img.onerror = () => { failed++; if (failed === pending) tryNext(i + 1, g); else if (loaded + failed === pending) done(); };
         img.src = src.template.replace('{z}', z).replace('{x}', tx).replace('{y}', ty);
         box.prepend(img);
       }
@@ -1413,6 +1426,27 @@ function drawRadar(box, entry, scans){
       svgNode.append('circle').attr('cx',ax).attr('cy',ay).attr('r',4).attr('fill','#fff').attr('stroke','#000').attr('stroke-width',1.2);
     }
     svgNode.append('defs').html('<marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0L10,5L0,10z" fill="#fff"/></marker>');
+  }
+  // Radar / Velocity switch for warnings where velocity helps
+  if (canShowVelocity(entry)){
+    const sw = document.createElement('div');
+    sw.className = 'rmode';
+    sw.setAttribute('role', 'group');
+    sw.setAttribute('aria-label', 'Radar picture');
+    sw.innerHTML = '<button type="button" data-m="ref">Radar</button><button type="button" data-m="vel">Velocity</button>';
+    const mark = () => sw.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === mode ? 'true' : 'false'));
+    sw.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b || b.dataset.m === mode) return;
+      mode = b.dataset.m;
+      mark();
+      sources = radarSources(entry, centre, bbox, W, H, tick, scans, mode);
+      gen++;
+      cap.textContent = 'Loading radar…';
+      tryNext(0);
+    });
+    mark();
+    box.appendChild(sw);
   }
   tryNext(0);
 }
