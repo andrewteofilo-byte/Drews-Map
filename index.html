@@ -332,7 +332,7 @@ const LSR_URL      = 'https://mesonet.agron.iastate.edu/geojson/lsr.py?hours=3';
 const IEM_CURRENT  = 'https://mesonet.agron.iastate.edu/json/ridge_current.py?product=';  // latest scan time per site
 // N0U (the old base velocity) stopped in 2023; N0S storm-relative velocity and N0B super-res reflectivity are live
 const COUNTY_LINES = 'https://cdn.jsdelivr.net/npm/us-atlas@3/counties-10m.json'; // unprojected county outlines for the snippet
-const RADAR_EVENTS = /^(Tornado Warning|Tornado Emergency|Severe Thunderstorm Warning|Flash Flood Warning|Flash Flood Emergency|Extreme Wind Warning)$/;
+const RADAR_EVENTS = /^(Tornado Warning|Tornado Emergency|Severe Thunderstorm Warning|Flash Flood Warning|Flash Flood Emergency|Extreme Wind Warning|Special Weather Statement)$/;
 const SPC_CATS = [   // lowest to highest, SPC's standard colours
   {code:'TSTM', name:'General thunderstorms', level:0, color:'#c1e9c1'},
   {code:'MRGL', name:'Marginal risk',  level:1, color:'#66a366'},
