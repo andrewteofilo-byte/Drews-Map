@@ -97,6 +97,11 @@ aside h2{font:600 17px/1.2 var(--cond);margin:14px 16px 8px;color:var(--muted)}
 .panel .close{position:absolute;top:12px;right:12px;background:transparent;border:1px solid var(--panel-edge);border-radius:4px;width:32px;height:32px;cursor:pointer;font-size:18px;line-height:1}
 .panel h2{font:700 30px/1.05 var(--cond);margin:0 40px 4px 0}
 .panel .meta{color:var(--muted);margin:0 0 18px;font-size:14px}
+.radars{margin:-10px 0 18px;font-size:14px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.radars .rl{color:var(--muted)}
+.radars a{display:inline-block;border:1px solid var(--panel-edge);border-radius:4px;padding:3px 7px;color:var(--text);text-decoration:none;font-weight:600}
+.radars a:hover{border-color:var(--text)}
+.radars a small{font-weight:400;color:var(--muted);margin-left:4px}
 .panel h3{font:600 19px/1.2 var(--cond);margin:22px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--panel-edge)}
 .warn{border-left:5px solid;padding:2px 0 2px 12px;margin:0 0 16px}
 .warn .ev{font:700 20px/1.15 var(--cond)}
@@ -1475,6 +1480,39 @@ function nearestSite(pt, type, maxKm){
   return best;
 }
 
+/* Radar sites for a market, for quick access from its panel. Measured from the market's towns
+   (the biggest ones weigh most): NEXRAD sites in or within 230 km of the market's main population,
+   nearest first, up to 3; airport TDWR sites within 40 km of one of its bigger towns, up to 2. */
+const marketRadarCache = new Map();
+function marketRadars(m){
+  if (!radarSites.length || !townGrid) return null;
+  if (marketRadarCache.has(m.id)) return marketRadarCache.get(m.id);
+  const towns = m.fips.flatMap(f => townsByFips.get(f) || []).sort((a, b) => b[2] - a[2]);
+  if (!towns.length) return null;
+  const big = towns.slice(0, 15);
+  const w = big.reduce((t, x) => t + x[2], 0) || 1;
+  const centre = [big.reduce((t, x) => t + x[4] * x[2], 0) / w, big.reduce((t, x) => t + x[3] * x[2], 0) / w];   // [lon, lat]
+  const near = (s, km) => big.some(t => kmBetween([t[4], t[3]], s.lonlat) <= km);
+  const nex = radarSites.filter(s => s.type === 'NEXRAD')
+    .map(s => ({...s, km: kmBetween(centre, s.lonlat)}))
+    .filter(s => s.km <= 230 || near(s, 60))
+    .sort((a, b) => a.km - b.km).slice(0, 3);
+  const tdwr = radarSites.filter(s => s.type === 'TDWR')
+    .map(s => ({...s, km: kmBetween(centre, s.lonlat)}))
+    .filter(s => near(s, 40))
+    .sort((a, b) => a.km - b.km).slice(0, 2);
+  const out = [...nex, ...tdwr];
+  marketRadarCache.set(m.id, out);
+  return out;
+}
+function radarsHTML(m){
+  const list = marketRadars(m);
+  if (!list || !list.length) return '';
+  const title = s => s.name ? s.name.toLowerCase().replace(/\b\w/g, c => c.toUpperCase()) : '';
+  return `<p class="radars"><span class="rl">Radar:</span>${list.map(s =>
+    `<a href="https://radar.weather.gov/station/${esc(s.id)}/standard" target="_blank" rel="noopener" title="${esc(title(s))}${s.type === 'TDWR' ? ' (airport radar)' : ''}, ${Math.round(s.km)} km from the market's centre">${esc(s.id)}<small>${s.type === 'TDWR' ? 'TDWR' : Math.round(s.km) + ' km'}</small></a>`).join('')}</p>`;
+}
+
 /* NWS storm motion: "...storm...232DEG...27KT...33.95,-98.55" (direction the storm comes FROM) */
 function stormMotion(p){
   const d = (p.parameters?.eventMotionDescription || [])[0] || '';
@@ -1744,6 +1782,7 @@ function renderPanel(id){
   $('pbody').innerHTML = `
     <h2>${esc(displayName(m.name))}</h2>
     <p class="meta">${esc(metaBits.join(', '))}</p>
+    ${mode === 'counties' ? '' : radarsHTML(m)}
     ${picked && mode !== 'counties' ? `<p class="picked-note">You clicked ${esc(pickedName)}${countyVisible(picked).length ? `, under ${countyVisible(picked).length} ${countyVisible(picked).length === 1 ? 'alert' : 'alerts'}` : ', no alerts there at the levels shown'}.</p>` : ''}
     ${spcHTML(id)}
     ${mdHTML(id)}
@@ -2016,7 +2055,7 @@ $('zreset').addEventListener('click', () => svg.transition().call(zoom.transform
   loadReports(); setInterval(loadReports, 120000);
   loadMDs(); setInterval(loadMDs, 120000);
   refreshOutlook();
-  radarSitesReady = loadRadarSites();
+  radarSitesReady = loadRadarSites().then(() => { if (selected && markets.has(selected)) renderPanel(selected); });
   setInterval(() => refreshOutlook(true), OUTLOOK_REFRESH_MS);
 })();
 </script>
