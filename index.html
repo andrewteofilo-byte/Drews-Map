@@ -398,7 +398,7 @@ const HAZARDS = [
   ['Extreme Wind Warning','#ff8c00'],
   ['Severe Thunderstorm Warning','#f2c38b'],   // pale amber; orange is kept for destructive
   ['Flash Flood Warning','#8b0000'],
-  ['Special Marine Warning','#ffa500'],   // shown only when waterspouts are possible or observed
+  ['Special Marine Warning','#ffa500'],   // shown only when significant: waterspouts, 50 kt+ gusts or 1 inch+ hail
   ['Hurricane Warning','#dc143c'],
   ['Storm Surge Warning','#b524f7'],
   ['Fire Warning','#a0522d'],
@@ -448,7 +448,38 @@ function waterspout(p){
   if (/POSSIBLE/i.test(v) || /waterspout/i.test(txt)) return 'possible';
   return null;
 }
-/* Marine zones have no county, so a waterspout warning is placed in the markets whose
+/* Significant marine warnings: waterspouts, or storms strong enough to sink or flip boats.
+   Thresholds are the ones NWS marine offices call severe: gusts of 50 knots or more, hail an inch or bigger. */
+const MARINE_GUST_KT = 50, MARINE_HAIL_IN = 1;
+function marineKnots(p){
+  const params = p.parameters || {};
+  let best = 0;
+  const read = str => {
+    for (const m of String(str).matchAll(/(\d+)\s*(KTS?|KNOTS?|MPH)\b/gi)){
+      const v = +m[1] * (/MPH/i.test(m[2]) ? 0.869 : 1);
+      if (v > best && v < 200) best = v;
+    }
+  };
+  (params.maxWindGust || []).forEach(read);
+  (params.windGust || []).forEach(read);
+  read(((p.description || '').match(/(wind gusts?|winds?)[^.\n]{0,40}?\d+\s*(KTS?|KNOTS?|MPH)[^.\n]{0,20}/gi) || []).join(' '));
+  return Math.round(best);
+}
+function marineHail(p){
+  const v = parseFloat(((p.parameters || {}).maxHailSize || [])[0]);
+  return isFinite(v) ? v : 0;
+}
+function marineSignificant(p){
+  const why = [];
+  const spout = waterspout(p);
+  if (spout) why.push(spout === 'observed' ? 'Waterspout observed' : 'Waterspout possible');
+  const kt = marineKnots(p);
+  if (kt >= MARINE_GUST_KT) why.push(kt + ' kt gusts');
+  const hail = marineHail(p);
+  if (hail >= MARINE_HAIL_IN) why.push(String(+hail.toFixed(2)) + '" hail');
+  return why;
+}
+/* Marine zones have no county, so a significant marine warning is placed in the markets whose
    coast it touches: counties with a town inside the polygon or within 30 km of it. */
 function coastFips(geom){
   const out = new Set();
@@ -485,10 +516,10 @@ function classify(p){
     else if (/CONSIDERABLE/i.test(val('thunderstormDamageThreat'))) tags.push('Considerable');
     if (/POSSIBLE/i.test(val('tornadoDetection'))) tags.push('Tornado possible');
   }
-  let spout = null;   // Special Marine Warnings: 'possible' or 'observed' waterspouts, else null (not shown)
+  let spout = null;   // Special Marine Warnings: 'possible' or 'observed' waterspouts, else null
   if (event === 'Special Marine Warning'){
     spout = waterspout(p);
-    if (spout) tags.push(spout === 'observed' ? 'Waterspout observed' : 'Waterspout possible');
+    tags.push(...marineSignificant(p));
   }
   if (event === 'Flash Flood Warning'){
     if (/CATASTROPHIC/i.test(val('flashFloodDamageThreat'))) event = 'Flash Flood Emergency';
@@ -916,7 +947,12 @@ function watchability(p, cls, geom, mkts, fips){
   else if (cls.event === 'Tornado Warning') threat = tornadoThreat(p, cls, txt, why);
   else if (cls.event === 'Severe Thunderstorm Warning') threat = stormThreat(p, cls, txt, why);
   else if (cls.event === 'Flash Flood Warning' && cls.tags.includes('Considerable')){ threat += 12; why.push('Considerable'); }
-  else if (cls.event === 'Special Marine Warning' && cls.spout === 'observed'){ threat += 12; why.push('Waterspout observed'); }
+  else if (cls.event === 'Special Marine Warning'){
+    if (cls.spout === 'observed'){ threat += 12; why.push('Waterspout observed'); }
+    else if (cls.spout) { threat += 4; why.push('Waterspout possible'); }
+    const kt = marineKnots(p);
+    if (kt >= 60){ threat += 6; why.push(kt + ' kt gusts'); } else if (kt >= MARINE_GUST_KT){ threat += 3; why.push(kt + ' kt gusts'); }
+  }
   else if (cls.event === 'Dust Storm Warning' && /zero|near zero|less than (a )?quarter mile/i.test(txt)){ threat += 6; why.push('Near-zero visibility'); }
   else if (cls.event === 'Blizzard Warning' && /whiteout|impossible/i.test(txt)){ threat += 6; why.push('Whiteout wording'); }
   else if (cls.event === 'Snow Squall Warning' && /whiteout|zero|impossible/i.test(txt)){ threat += 6; why.push('Whiteout wording'); }
@@ -1035,7 +1071,7 @@ async function loadAlerts(){
     const hit = new Map();
     let marine = false;
     if (p.event === 'Special Marine Warning'){
-      if (!waterspout(p)){ unmatched++; continue; }   // no waterspouts: stays off the map
+      if (!marineSignificant(p).length){ unmatched++; continue; }   // routine marine warning: stays off the map
       marine = true;
       for (const fips of coastFips(f.geometry && /Polygon/.test(f.geometry.type) ? f.geometry : null)){
         const m = countyToMarket.get(fips);
@@ -1077,7 +1113,7 @@ async function loadAlerts(){
 
   $('updated').textContent = 'updated ' + sydFmt.format(new Date());
   $('foot').textContent = `Alerts from the National Weather Service (api.weather.gov), refreshed every minute during tornado warnings, otherwise every 2 minutes. ${used} ${used === 1 ? 'alert' : 'alerts'} placed` +
-    (unmatched ? `, ${unmatched} without a matching county (mostly marine and offshore zones; marine warnings only show when waterspouts are possible).` : '.');
+    (unmatched ? `, ${unmatched} without a matching county (mostly marine and offshore zones; marine warnings only show when significant: waterspouts, 50 kt+ gusts or 1 inch+ hail).` : '.');
   paint();
 }
 
