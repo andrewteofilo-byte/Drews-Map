@@ -494,6 +494,50 @@ function coastFips(geom){
   }
   return out;
 }
+/* Where a marine storm meets land. Follows the warning's storm motion from where the storm should be
+   now, every 2 minutes for 20 minutes; the first point within 6 km of a town is landfall. */
+function ashore(p){
+  const mo = stormTrack(p);
+  if (!mo || !townGrid) return null;
+  const r = Math.PI / 180, since = Math.min(30, Math.max(0, (Date.now() - mo.at) / 60000));
+  for (let min = 0; min <= 20; min += 2){
+    const d = mo.kmh * (since + min) / 60;
+    const la = mo.lat + d * Math.cos(mo.toward * r) / 111, lo = mo.lon + d * Math.sin(mo.toward * r) / (111 * Math.cos(mo.lat * r));
+    let best = null, bd = 6;
+    for (const t of townsNear(la, lo, .15)){ const k = km(la, lo, t[3], t[4]); if (k <= bd){ bd = k; best = t; } }
+    if (best) return {min, town: best[0]};
+  }
+  return null;
+}
+/* A tornado warning that came off the water: its text says waterspout, or its storm (or any corner
+   of its polygon) sits in or within 15 km of an active waterspout warning. */
+function fromWaterspout(p, geom, spouts){
+  if (/waterspout/i.test((p.description || '') + ' ' + (p.headline || ''))) return true;
+  if (!spouts.length) return false;
+  const pts = [];
+  const mo = stormTrack(p);
+  if (mo) pts.push([mo.lat, mo.lon]);
+  if (geom) for (const pl of (geom.type === 'Polygon' ? [geom.coordinates] : geom.coordinates)) for (const c of pl[0]) pts.push([c[1], c[0]]);
+  return spouts.some(g => {
+    const ring = (g.type === 'Polygon' ? [g.coordinates] : g.coordinates).flatMap(pl => pl[0]);
+    return pts.some(([la, lo]) => inGeom(la, lo, g) || edgeKm(la, lo, g) <= 15);
+  });
+}
+/* Shortest distance in km from a point to a polygon's outline (flat-earth, fine at these sizes) */
+function edgeKm(lat, lon, g){
+  const kx = 111 * Math.cos(lat * Math.PI / 180), ky = 111;
+  let best = Infinity;
+  for (const pl of (g.type === 'Polygon' ? [g.coordinates] : g.coordinates)){
+    const ring = pl[0];
+    for (let i = 1; i < ring.length; i++){
+      const ax = (ring[i-1][0] - lon) * kx, ay = (ring[i-1][1] - lat) * ky, bx = (ring[i][0] - lon) * kx, by = (ring[i][1] - lat) * ky;
+      const dx = bx - ax, dy = by - ay, len = dx * dx + dy * dy;
+      const t = len ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len)) : 0;
+      best = Math.min(best, Math.hypot(ax + t * dx, ay + t * dy));
+    }
+  }
+  return best;
+}
 function classify(p){
   const params = p.parameters || {};
   const val = k => (params[k] || []).join(' ');
@@ -528,6 +572,7 @@ function classify(p){
   if (/^(Tornado|Severe Thunderstorm) Watch$/.test(event) && /PARTICULARLY DANGEROUS SITUATION/i.test((p.description || '') + (p.headline || ''))) tags.push('PDS');
   // An update saying the warning will be allowed to expire, or the storm has weakened or moved out
   if (/Warning|Emergency/.test(event) && p.messageType === 'Update' && /allowed to expire|has weakened|no longer (poses|pose|appears)|moved out of the warned area/i.test(p.description || '')) tags.push('Ending');
+  tags.push(...(extraTags.get(p.id) || []));
   const level = /(Warning|Emergency|Evacuation Immediate)$/.test(event) ? 'warning' : /Watch$/.test(event) ? 'watch' : 'other';
   const info = {...hazardInfo(event)};
   // Damage-threat tiers get their own colours and sort just above their plain version
@@ -560,6 +605,7 @@ let alertsByCounty = new Map();   // fips -> [{ p, cls }]
 let marketInfo = new Map();      // market name -> { rank, stations: [{ call, networks, tier, url, note }] }
 let alertMarkets = new Map();    // alert id -> [market ids], for "also covers"
 let polygons = [];               // storm-based warning shapes: [{ geometry, cls }]
+let extraTags = new Map();       // alert id -> tags worked out across alerts each refresh ('Ashore in ~10 min', 'From waterspout')
 let levels = new Set(['warning','watch']);
 let reports = [];               // local storm reports: [{kind, lonlat, p, fips}]
 let showReports = true;
@@ -944,12 +990,14 @@ function watchability(p, cls, geom, mkts, fips){
   const why = [];
   let threat = WATCH_EVENTS[cls.event] ?? 6;
   if (cls.event === 'Tornado Emergency') why.push('Tornado emergency');
-  else if (cls.event === 'Tornado Warning') threat = tornadoThreat(p, cls, txt, why);
+  else if (cls.event === 'Tornado Warning'){ threat = tornadoThreat(p, cls, txt, why); if (cls.tags.includes('From waterspout')){ threat += 3; why.push('From waterspout'); } }
   else if (cls.event === 'Severe Thunderstorm Warning') threat = stormThreat(p, cls, txt, why);
   else if (cls.event === 'Flash Flood Warning' && cls.tags.includes('Considerable')){ threat += 12; why.push('Considerable'); }
   else if (cls.event === 'Special Marine Warning'){
     if (cls.spout === 'observed'){ threat += 12; why.push('Waterspout observed'); }
     else if (cls.spout) { threat += 4; why.push('Waterspout possible'); }
+    const land = cls.tags.find(t => /^(Ashore in|At the coast)/.test(t));
+    if (land){ threat += 6; why.push(land.replace(/ \(.*\)$/, '')); }
     const kt = marineKnots(p);
     if (kt >= 60){ threat += 6; why.push(kt + ' kt gusts'); } else if (kt >= MARINE_GUST_KT){ threat += 3; why.push(kt + ' kt gusts'); }
   }
@@ -1045,6 +1093,24 @@ async function loadAlerts(){
   const replaced = new Set();
   for (const f of data.features) for (const ref of (f.properties.references || [])){ if (ref['@id']) replaced.add(ref['@id']); if (ref.identifier) replaced.add(ref.identifier); }
 
+  // Tags that need other alerts or the town list: marine storms heading ashore, tornadoes off the water
+  {
+    const live = data.features.filter(f => { const p = f.properties; return p.messageType !== 'Cancel' && !replaced.has(p['@id']) && !replaced.has(p.id) && !(Date.parse(p.ends || p.expires) < Date.now()); });
+    const poly = f => f.geometry && /Polygon/.test(f.geometry.type) ? f.geometry : null;
+    const next = new Map(), spouts = [];
+    for (const f of live){
+      const p = f.properties;
+      if (p.event !== 'Special Marine Warning' || !marineSignificant(p).length) continue;
+      if (waterspout(p) && poly(f)) spouts.push(poly(f));
+      const a = ashore(p);
+      if (a) next.set(p.id, [a.min === 0 ? `At the coast (${a.town})` : `Ashore in ~${a.min} min (${a.town})`]);
+    }
+    for (const f of live){
+      const p = f.properties;
+      if (p.event === 'Tornado Warning' && fromWaterspout(p, poly(f), spouts)) next.set(p.id, ['From waterspout']);
+    }
+    extraTags = next;
+  }
   // New and upgraded badges: compare each alert's tier with the alert it replaced
   const tierNow = new Map(), upNow = new Map();
   for (const f of data.features){
@@ -1152,7 +1218,21 @@ const gPolys = root.append('g');
 const gReports = root.append('g');
 const path = d3.geoPath();
 // The county map is pre-projected with this projection, so warning shapes line up with it
-const polyPath = d3.geoPath(d3.geoAlbersUsa().scale(1300).translate([487.5, 305]));
+/* geoAlbersUsa clips each inset to a box, so warnings out in Alaskan or Hawaiian waters were cut off.
+   Shapes there are drawn with that inset's own projection (the same numbers d3 uses), unclipped. */
+const usaProj = d3.geoAlbersUsa().scale(1300).translate([487.5, 305]);
+const INSET = {
+  ak: d3.geoPath(d3.geoConicEqualArea().rotate([154,0]).center([-2,58.5]).parallels([55,65]).scale(1300 * .35).translate([487.5 - .307 * 1300, 305 + .201 * 1300])),
+  hi: d3.geoPath(d3.geoConicEqualArea().rotate([157,0]).center([-3,19.9]).parallels([8,18]).scale(1300).translate([487.5 - .205 * 1300, 305 + .212 * 1300]))
+};
+const usaPath = d3.geoPath(usaProj);
+function pathFor(g){
+  const [lon, lat] = d3.geoCentroid(g);
+  if (lat < 30 && lon < -150) return INSET.hi;
+  if (lat > 51 && (lon < -129 || lon > 170)) return INSET.ak;
+  return usaPath;
+}
+const polyPath = Object.assign(g => pathFor(g)(g), {bounds: g => pathFor(g).bounds(g), projection: () => usaProj});
 const zoom = d3.zoom().scaleExtent([.45, 14]).on('zoom', e => {
   root.attr('transform', e.transform);
   if (e.transform.k !== zoomK){ zoomK = e.transform.k; drawReports(); }   // keep report symbols the same size on screen
