@@ -350,7 +350,7 @@ function loadLibreFrame(){
   return libreFrameP;
 }
 const WINTER_RADAR = /^(Blizzard Warning|Snow Squall Warning|Winter Storm Warning|Ice Storm Warning|Lake Effect Snow Warning)$/;
-const RADAR_EVENTS = /^(Tornado Warning|Tornado Emergency|Severe Thunderstorm Warning|Flash Flood Warning|Flash Flood Emergency|Extreme Wind Warning|Special Weather Statement)$/;
+const RADAR_EVENTS = /^(Tornado Warning|Tornado Emergency|Severe Thunderstorm Warning|Flash Flood Warning|Flash Flood Emergency|Extreme Wind Warning|Special Weather Statement|Special Marine Warning)$/;
 const SPC_CATS = [   // lowest to highest, SPC's standard colours
   {code:'TSTM', name:'General thunderstorms', level:0, color:'#c1e9c1'},
   {code:'MRGL', name:'Marginal risk',  level:1, color:'#66a366'},
@@ -398,6 +398,7 @@ const HAZARDS = [
   ['Extreme Wind Warning','#ff8c00'],
   ['Severe Thunderstorm Warning','#f2c38b'],   // pale amber; orange is kept for destructive
   ['Flash Flood Warning','#8b0000'],
+  ['Special Marine Warning','#ffa500'],   // shown only when waterspouts are possible or observed
   ['Hurricane Warning','#dc143c'],
   ['Storm Surge Warning','#b524f7'],
   ['Fire Warning','#a0522d'],
@@ -438,6 +439,30 @@ function hazardInfo(event){
   if (/Advisory$/.test(event))  return {p:3000,color:'#8fa8a0'};
   return {p:4000,color:'#8a96a8'};
 }
+/* Waterspouts. NWS puts them on Special Marine Warnings as waterspoutDetection (POSSIBLE / OBSERVED);
+   older or hand-typed ones only say it in the text. Marine warnings without waterspouts are left off the map. */
+function waterspout(p){
+  const v = ((p.parameters || {}).waterspoutDetection || []).join(' ');
+  const txt = (p.description || '') + ' ' + (p.headline || '');
+  if (/OBSERVED/i.test(v) || /waterspouts? (was|were|has been|have been) (observed|reported|sighted|spotted)|(observed|reported|confirmed) (a )?waterspout/i.test(txt)) return 'observed';
+  if (/POSSIBLE/i.test(v) || /waterspout/i.test(txt)) return 'possible';
+  return null;
+}
+/* Marine zones have no county, so a waterspout warning is placed in the markets whose
+   coast it touches: counties with a town inside the polygon or within 30 km of it. */
+function coastFips(geom){
+  const out = new Set();
+  if (!geom || !townGrid) return out;
+  const pts = (geom.type === 'Polygon' ? [geom.coordinates] : geom.coordinates).flatMap(pl => pl[0]);
+  const la = pts.map(c => c[1]), lo = pts.map(c => c[0]);
+  const lat0 = (Math.min(...la) + Math.max(...la)) / 2, lon0 = (Math.min(...lo) + Math.max(...lo)) / 2;
+  const pad = Math.max(Math.max(...la) - lat0, Math.max(...lo) - lon0, .1) + .35;
+  for (const t of townsNear(lat0, lon0, pad)){
+    if (!t[5]) continue;
+    if (inGeom(t[3], t[4], geom) || pts.some(c => km(t[3], t[4], c[1], c[0]) <= 30)) out.add(norm(t[5]));
+  }
+  return out;
+}
 function classify(p){
   const params = p.parameters || {};
   const val = k => (params[k] || []).join(' ');
@@ -459,6 +484,11 @@ function classify(p){
     if (/DESTRUCTIVE/i.test(val('thunderstormDamageThreat'))) tags.push('Destructive');
     else if (/CONSIDERABLE/i.test(val('thunderstormDamageThreat'))) tags.push('Considerable');
     if (/POSSIBLE/i.test(val('tornadoDetection'))) tags.push('Tornado possible');
+  }
+  let spout = null;   // Special Marine Warnings: 'possible' or 'observed' waterspouts, else null (not shown)
+  if (event === 'Special Marine Warning'){
+    spout = waterspout(p);
+    if (spout) tags.push(spout === 'observed' ? 'Waterspout observed' : 'Waterspout possible');
   }
   if (event === 'Flash Flood Warning'){
     if (/CATASTROPHIC/i.test(val('flashFloodDamageThreat'))) event = 'Flash Flood Emergency';
@@ -482,7 +512,8 @@ function classify(p){
   }
   else if (event === 'Flash Flood Emergency') tier = 2;
   else if (event === 'Flash Flood Warning' && tags.includes('Considerable')) tier = 1;
-  return {event, tags, level, key, tier, detect, ...info};
+  else if (spout === 'observed'){ tier = 1; info.p -= .2; }
+  return {event, tags, level, key, tier, detect, spout, ...info};
 }
 
 /* ---------- State ---------- */
@@ -818,7 +849,8 @@ const WATCH_EVENTS = {
   'Tornado Emergency': 40, 'Tornado Warning': 14, 'Hurricane Warning': 36, 'Tsunami Warning': 36,
   'Extreme Wind Warning': 38, 'Flash Flood Emergency': 36, 'Storm Surge Warning': 28,
   'Severe Thunderstorm Warning': 6, 'Flash Flood Warning': 10, 'Dust Storm Warning': 26,
-  'Blizzard Warning': 20, 'Snow Squall Warning': 22, 'Ice Storm Warning': 24, 'Fire Warning': 28
+  'Blizzard Warning': 20, 'Snow Squall Warning': 22, 'Ice Storm Warning': 24, 'Fire Warning': 28,
+  'Special Marine Warning': 10
 };
 /* Tornado threat, out of 40. Built from the warning's own fields and wording:
    how it was confirmed (radar rotation < debris on radar < eyes on it), the damage tier,
@@ -884,6 +916,7 @@ function watchability(p, cls, geom, mkts, fips){
   else if (cls.event === 'Tornado Warning') threat = tornadoThreat(p, cls, txt, why);
   else if (cls.event === 'Severe Thunderstorm Warning') threat = stormThreat(p, cls, txt, why);
   else if (cls.event === 'Flash Flood Warning' && cls.tags.includes('Considerable')){ threat += 12; why.push('Considerable'); }
+  else if (cls.event === 'Special Marine Warning' && cls.spout === 'observed'){ threat += 12; why.push('Waterspout observed'); }
   else if (cls.event === 'Dust Storm Warning' && /zero|near zero|less than (a )?quarter mile/i.test(txt)){ threat += 6; why.push('Near-zero visibility'); }
   else if (cls.event === 'Blizzard Warning' && /whiteout|impossible/i.test(txt)){ threat += 6; why.push('Whiteout wording'); }
   else if (cls.event === 'Snow Squall Warning' && /whiteout|zero|impossible/i.test(txt)){ threat += 6; why.push('Whiteout wording'); }
@@ -1000,6 +1033,17 @@ async function loadAlerts(){
     if (Date.parse(p.ends || p.expires) < Date.now()) continue;   // the feed can lag a few minutes behind expiry
     const same = (p.geocode && p.geocode.SAME) || [];
     const hit = new Map();
+    let marine = false;
+    if (p.event === 'Special Marine Warning'){
+      if (!waterspout(p)){ unmatched++; continue; }   // no waterspouts: stays off the map
+      marine = true;
+      for (const fips of coastFips(f.geometry && /Polygon/.test(f.geometry.type) ? f.geometry : null)){
+        const m = countyToMarket.get(fips);
+        if (!m) continue;
+        if (!hit.has(m)) hit.set(m, new Set());
+        hit.get(m).add(fips);
+      }
+    }
     for (const s of same){
       const fips = norm(s);
       const m = countyToMarket.get(fips);
@@ -1014,7 +1058,8 @@ async function loadAlerts(){
     if (f.geometry && /Polygon/.test(f.geometry.type)) nextPolys.push({geometry: rewind(f.geometry), cls});
     for (const [m, set] of hit){
       if (!next.has(m)) next.set(m, []);
-      next.get(m).push({p, cls, fips:[...set], geom: f.geometry && /Polygon/.test(f.geometry.type) ? f.geometry : null});
+      next.get(m).push({p, cls, fips:[...set], marine, geom: f.geometry && /Polygon/.test(f.geometry.type) ? f.geometry : null});
+      if (marine) continue;   // the water is warned, not the coast: leave the counties unshaded
       for (const f of set){
         if (!nextCounty.has(f)) nextCounty.set(f, []);
         nextCounty.get(f).push({p, cls});
@@ -1032,7 +1077,7 @@ async function loadAlerts(){
 
   $('updated').textContent = 'updated ' + sydFmt.format(new Date());
   $('foot').textContent = `Alerts from the National Weather Service (api.weather.gov), refreshed every minute during tornado warnings, otherwise every 2 minutes. ${used} ${used === 1 ? 'alert' : 'alerts'} placed` +
-    (unmatched ? `, ${unmatched} without a matching county (mostly marine and offshore zones).` : '.');
+    (unmatched ? `, ${unmatched} without a matching county (mostly marine and offshore zones; marine warnings only show when waterspouts are possible).` : '.');
   paint();
 }
 
@@ -1047,7 +1092,7 @@ function scoreTornadoes(features, replaced){
     const mkts = alertMarkets.get(p.id);
     if (!mkts || !mkts.length) continue;
     const geom = f.geometry && /Polygon/.test(f.geometry.type) ? f.geometry : null;
-    const fips = ((p.geocode && p.geocode.SAME) || []).map(norm).filter(x => countyToMarket.has(x));
+    const fips = p.event === 'Special Marine Warning' ? [] : ((p.geocode && p.geocode.SAME) || []).map(norm).filter(x => countyToMarket.has(x));
     const w = watchability(p, cls, geom, mkts, fips);
     scores.set(p.id, w);
     list.push({p, cls, mkts, fips, w});
@@ -1558,7 +1603,7 @@ function renderPanel(id){
     || (picked ? b.fips.includes(picked) - a.fips.includes(picked) : 0)
     || (scoreById.get(b.p.id)?.score ?? -1) - (scoreById.get(a.p.id)?.score ?? -1)
     || Date.parse(b.p.sent) - Date.parse(a.p.sent));
-  const warnings = list.length ? list.map(({p, cls, fips, geom}, i) => {
+  const warnings = list.length ? list.map(({p, cls, fips, geom, marine}, i) => {
     const w = scoreById.get(p.id);
     const wline = w ? `<p class="wscore"><b>Watchability ${w.score}/100</b>: threat ${w.threat}/40${w.why.length ? ' (' + esc(w.why.join(', ')) + ')' : ''}, people ${w.people}/35 (${esc(peopleWords(w))}), market ${w.market}/10, time ${w.time}/15</p>` : '';
     const names = fips.map(f => countyName.get(f) || f).sort();
@@ -1571,7 +1616,7 @@ function renderPanel(id){
       <p class="when">Until ${esc(marketTime(end, m.tz))}, ${esc(sydDayFmt.format(new Date(end)))} Sydney</p>
       <p class="issued">Issued ${esc(marketTime(p.sent, m.tz))}, ${esc(ago(p.sent))}</p>
       ${wline}
-      <p class="small">${mode === 'counties' ? '' : esc(names.join(', ')) + '<br>'}${esc(p.senderName || '')}</p>
+      <p class="small">${marine ? 'Waters: ' + esc(p.areaDesc || '') + '<br>Off the coast of ' + esc(names.join(', ')) + '<br>' : mode === 'counties' ? '' : esc(names.join(', ')) + '<br>'}${esc(p.senderName || '')}</p>
       ${also}
       ${(WINTER_RADAR.test(cls.event) ? winterCount++ < 2 : geom && RADAR_EVENTS.test(cls.event) && radarCount++ < 3) ? `<div class="radar" data-i="${i}"></div><p class="rcap">Loading radar…</p>` : ''}
       ${p.description ? `<details><summary>Full text</summary><pre>${esc(p.description)}${p.instruction ? '\n\n' + esc(p.instruction) : ''}</pre></details>` : ''}
