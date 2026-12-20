@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-14T07:42:25.385Z",
+ "generated": "2026-12-20T21:27:44.288Z",
  "stations": [
   {
    "call": "KFDX",
@@ -2279,9 +2279,7 @@
    "site": "https://wqow.com",
    "aliases": [],
    "siblings": [],
-   "feeds": [
-    "https://www.wqow.com/search/?q=&t=article&l=25&s=start_time&sd=desc&f=rss"
-   ]
+   "feeds": []
   },
   {
    "call": "WXOW",
@@ -2903,7 +2901,7 @@
    "aliases": [],
    "siblings": [],
    "feeds": [
-    "https://www.king5.com/feeds/syndication/rss/news"
+    "https://www.king5.com/feeds/syndication/rss/news/local"
    ]
   },
   {
@@ -3810,8 +3808,7 @@
    "aliases": [],
    "siblings": [],
    "feeds": [
-    "https://wsvn.com/feed/",
-    "https://wsvn.com/comments/feed/"
+    "https://wsvn.com/feed/"
    ]
   },
   {
@@ -3856,9 +3853,7 @@
    "site": "https://kxly.com",
    "aliases": [],
    "siblings": [],
-   "feeds": [
-    "https://www.kxly.com/search/?q=&t=article&l=25&s=start_time&sd=desc&f=rss"
-   ]
+   "feeds": []
   },
   {
    "call": "KREM",
@@ -4110,9 +4105,7 @@
    "siblings": [
     "WRDE"
    ],
-   "feeds": [
-    "https://www.wboc.com/search/?q=&t=article&l=25&s=start_time&sd=desc&f=rss"
-   ]
+   "feeds": []
   },
   {
    "call": "WMDT",
@@ -4220,7 +4213,9 @@
    "site": "https://kpvi.com",
    "aliases": [],
    "siblings": [],
-   "feeds": []
+   "feeds": [
+    "https://www.kpvi.com/search/?q=&t=article&l=25&s=start_time&sd=desc&f=rss"
+   ]
   },
   {
    "call": "KYMA",
@@ -5104,9 +5099,7 @@
    "site": "https://kjnbtv.com",
    "aliases": [],
    "siblings": [],
-   "feeds": [
-    "https://www.kjnbtv.com/search/?q=&t=article&l=25&s=start_time&sd=desc&f=rss"
-   ]
+   "feeds": []
   },
   {
    "call": "KTBY",
@@ -6210,9 +6203,7 @@
     "wjrt.com"
    ],
    "siblings": [],
-   "feeds": [
-    "https://www.abc12.com/search/?q=&t=article&l=25&s=start_time&sd=desc&f=rss"
-   ]
+   "feeds": []
   },
   {
    "call": "KOLR",
@@ -6324,9 +6315,7 @@
    "site": "https://wpsdlocal6.com",
    "aliases": [],
    "siblings": [],
-   "feeds": [
-    "https://www.wpsdlocal6.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory"
-   ]
+   "feeds": []
   },
   {
    "call": "KXXV",
@@ -6483,7 +6472,9 @@
    "site": "https://kwwl.com",
    "aliases": [],
    "siblings": [],
-   "feeds": []
+   "feeds": [
+    "https://www.kwwl.com/search/?q=&t=article&l=25&s=start_time&sd=desc&f=rss"
+   ]
   },
   {
    "call": "KVIA",
@@ -7672,9 +7663,7 @@
    "siblings": [
     "WBOC"
    ],
-   "feeds": [
-    "https://www.wboc.com/search/?q=&t=article&l=25&s=start_time&sd=desc&f=rss"
-   ]
+   "feeds": []
   },
   {
    "call": "KCAU",
@@ -7746,7 +7735,9 @@
    "siblings": [
     "WICU"
    ],
-   "feeds": []
+   "feeds": [
+    "https://www.erienewsnow.com/search/?q=&t=article&l=25&s=start_time&sd=desc&f=rss"
+   ]
   },
   {
    "call": "WICU",
@@ -7757,7 +7748,9 @@
    "siblings": [
     "WSEE"
    ],
-   "feeds": []
+   "feeds": [
+    "https://www.erienewsnow.com/search/?q=&t=article&l=25&s=start_time&sd=desc&f=rss"
+   ]
   },
   {
    "call": "KFJX",
@@ -7935,9 +7928,7 @@
    "site": "https://wicz.com",
    "aliases": [],
    "siblings": [],
-   "feeds": [
-    "https://www.wicz.com/search/?q=&t=article&l=25&s=start_time&sd=desc&f=rss"
-   ]
+   "feeds": []
   },
   {
    "call": "WMBB",
@@ -8298,9 +8289,7 @@
    "site": "https://khqa.com",
    "aliases": [],
    "siblings": [],
-   "feeds": [
-    "https://www.khqa.com/search/?q=&t=article&l=25&s=start_time&sd=desc&f=rss"
-   ]
+   "feeds": []
   },
   {
    "call": "WDHN",
@@ -8986,10 +8975,7 @@
     "7news.com"
    ],
    "siblings": [],
-   "feeds": [
-    "https://whdh.com/feed/",
-    "https://whdh.com/comments/feed/"
-   ]
+   "feeds": []
   },
   {
    "call": "KCAL",

@@ -1,9 +1,9 @@
 # Station feed report
 
-Run 2026-12-14T07:42:25.389Z. 550 of 794 stations have a station feed.
-They cover 199 of 210 markets. 32 stations have no market yet.
+Run 2026-12-20T21:27:44.293Z. 544 of 794 stations have a station feed.
+They cover 198 of 210 markets. 32 stations have no market yet.
 
-## Markets with no station feed (11)
+## Markets with no station feed (12)
 - Alpena
 - Charlottesville
 - Cheyenne-Scottsbluff
@@ -13,6 +13,7 @@ They cover 199 of 210 markets. 32 stations have no market yet.
 - Madison
 - Medford-Klamath Falls
 - Monterey-Salinas
+- Salisbury
 - Victoria
 - Yakima-Pasco-Richland
 
@@ -51,7 +52,7 @@ These are in the Hyperlocal register but not in station-markets.json, so their s
 - WLTV (www.univision.com/local/miami-wltv)
 - WSCV (telemundo51.com)
 
-## Stations with no feed (244)
+## Stations with no feed (250)
 ### WGAL (wgal.com)
 - https://www.wgal.com/feed/: HTTP 404
 - https://www.wgal.com/rss/: not a feed
@@ -60,7 +61,7 @@ These are in the Hyperlocal register but not in station-markets.json, so their s
 - https://www.wgal.com/news/local/index.rss: HTTP 404
 
 ### WKTV (wktv.com)
-- http://www.wktv.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: HTTP 429
+- http://www.wktv.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: feed is empty
 - https://www.wktv.com/feed/: HTTP 404
 - https://www.wktv.com/rss/: HTTP 404
 - https://www.wktv.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
@@ -159,10 +160,17 @@ These are in the Hyperlocal register but not in station-markets.json, so their s
 - https://pahomepage.com/arc/outboundfeeds/rss/?outputType=xml: feed is empty
 - https://pahomepage.com/?rss=y: HTTP 403
 
+### WQOW (wqow.com)
+- http://www.wqow.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: HTTP 429
+- https://www.wqow.com/feed/: HTTP 404
+- https://www.wqow.com/?feed=rss2: not a feed
+- https://www.wqow.com/rss/: HTTP 429
+- https://www.wqow.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
+
 ### WXOW (wxow.com)
-- http://www.wxow.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: feed is empty
+- http://www.wxow.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: HTTP 429
 - https://www.wxow.com/feed/: HTTP 404
-- https://www.wxow.com/rss/: HTTP 429
+- https://www.wxow.com/rss/: HTTP 404
 - https://www.wxow.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
 - https://www.wxow.com/?rss=y: HTTP 429
 
@@ -498,6 +506,13 @@ These are in the Hyperlocal register but not in station-markets.json, so their s
 - https://abc7amarillo.com/rss/: HTTP 404
 - https://abc7amarillo.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 404
 
+### KXLY (kxly.com)
+- http://www.kxly.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: HTTP 429
+- https://www.kxly.com/feed/: HTTP 404
+- https://www.kxly.com/rss/: HTTP 404
+- https://www.kxly.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
+- https://www.kxly.com/?rss=y: HTTP 429
+
 ### KAYU (fox28spokane.com)
 - http://www.kxly.com/search/?f=rss&t=article&c=fox28&l=50&s=start_time&sd=desc: hosted on kxly.com
 - https://www.kxly.com/feed/: hosted on kxly.com
@@ -554,7 +569,7 @@ These are in the Hyperlocal register but not in station-markets.json, so their s
 - http://www.nonstoplocal.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: HTTP 429
 - https://www.nonstoplocal.com/feed/: HTTP 429
 - https://www.nonstoplocal.com/rss/: HTTP 429
-- https://www.nonstoplocal.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 404
+- https://www.nonstoplocal.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
 - https://www.nonstoplocal.com/?rss=y: HTTP 429
 
 ### KATC (katc.com)
@@ -578,10 +593,17 @@ These are in the Hyperlocal register but not in station-markets.json, so their s
 - https://krcgtv.com/rss/: HTTP 404
 - https://krcgtv.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 404
 
+### WBOC (wboc.com)
+- http://www.wboc.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: feed is empty
+- https://www.wboc.com/feed/: HTTP 404
+- https://www.wboc.com/rss/: HTTP 404
+- https://www.wboc.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
+- https://www.wboc.com/?rss=y: HTTP 429
+
 ### WMDT (wmdt.com)
 - http://www.wmdt.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: HTTP 429
 - https://www.wmdt.com/feed/: HTTP 404
-- https://www.wmdt.com/rss/: HTTP 404
+- https://www.wmdt.com/rss/: HTTP 429
 - https://www.wmdt.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
 - https://www.wmdt.com/?rss=y: HTTP 429
 
@@ -593,25 +615,18 @@ These are in the Hyperlocal register but not in station-markets.json, so their s
 - https://www.koamnewsnow.com/feed/: not a feed
 - https://www.koamnewsnow.com/rss/: HTTP 404
 - https://www.koamnewsnow.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
-- https://www.koamnewsnow.com/?rss=y: not a feed
-
-### KPVI (kpvi.com)
-- http://www.kpvi.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: HTTP 429
-- https://www.kpvi.com/feed/: HTTP 429
-- https://www.kpvi.com/rss/: HTTP 429
-- https://www.kpvi.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
-- https://www.kpvi.com/?rss=y: HTTP 429
+- https://www.koamnewsnow.com/?rss=y: HTTP 429
 
 ### WENY (weny.com)
-- https://weny.com: homepage HTTP 429
+- http://www.weny.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: HTTP 429
 - https://www.weny.com/feed/: HTTP 404
 - https://www.weny.com/rss/: HTTP 429
 - https://www.weny.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
 - https://www.weny.com/?rss=y: HTTP 429
 
 ### KOHD (centraloregondaily.com)
-- http://www.centraloregondaily.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: HTTP 429
-- https://www.centraloregondaily.com/feed/: HTTP 429
+- http://www.centraloregondaily.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: feed is empty
+- https://www.centraloregondaily.com/feed/: HTTP 404
 - https://www.centraloregondaily.com/rss/: HTTP 429
 - https://www.centraloregondaily.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
 - https://www.centraloregondaily.com/?rss=y: HTTP 429
@@ -620,14 +635,14 @@ These are in the Hyperlocal register but not in station-markets.json, so their s
 - https://redwoodnewschannel.com: homepage ENOTFOUND
 
 ### KGWN (wyomingnewsnow.com)
-- https://wyomingnewsnow.com: homepage HTTP 429
+- http://www.wyomingnewsnow.tv/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: hosted on wyomingnewsnow.tv
 - https://www.wyomingnewsnow.tv/feed/: hosted on wyomingnewsnow.tv
 - https://www.wyomingnewsnow.tv/rss/: hosted on wyomingnewsnow.tv
 - https://www.wyomingnewsnow.tv/arc/outboundfeeds/rss/?outputType=xml: hosted on wyomingnewsnow.tv
 - https://www.wyomingnewsnow.tv/?rss=y: hosted on wyomingnewsnow.tv
 
 ### KCWY (wyomingnewsnow.com)
-- https://wyomingnewsnow.com: homepage HTTP 429
+- http://www.wyomingnewsnow.tv/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: hosted on wyomingnewsnow.tv
 - https://www.wyomingnewsnow.tv/feed/: hosted on wyomingnewsnow.tv
 - https://www.wyomingnewsnow.tv/rss/: hosted on wyomingnewsnow.tv
 - https://www.wyomingnewsnow.tv/arc/outboundfeeds/rss/?outputType=xml: hosted on wyomingnewsnow.tv
@@ -636,7 +651,7 @@ These are in the Hyperlocal register but not in station-markets.json, so their s
 ### KNPN (newspressnow.com)
 - http://www.newspressnow.com//?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: not a feed
 - https://www.newspressnow.com/feed/: HTTP 404
-- https://www.newspressnow.com/rss/: HTTP 429
+- https://www.newspressnow.com/rss/: HTTP 404
 - https://www.newspressnow.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
 - https://www.newspressnow.com/?rss=y: HTTP 429
 
@@ -651,14 +666,14 @@ These are in the Hyperlocal register but not in station-markets.json, so their s
 - http://www.deltanews.tv/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: HTTP 429
 - https://www.deltanews.tv/feed/: HTTP 429
 - https://www.deltanews.tv/rss/: HTTP 429
-- https://www.deltanews.tv/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
+- https://www.deltanews.tv/arc/outboundfeeds/rss/?outputType=xml: HTTP 404
 - https://www.deltanews.tv/?rss=y: HTTP 429
 
 ### WXVT (deltanews.tv)
 - http://www.deltanews.tv/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: HTTP 429
 - https://www.deltanews.tv/feed/: HTTP 429
 - https://www.deltanews.tv/rss/: HTTP 429
-- https://www.deltanews.tv/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
+- https://www.deltanews.tv/arc/outboundfeeds/rss/?outputType=xml: HTTP 404
 - https://www.deltanews.tv/?rss=y: HTTP 429
 
 ### KABB (foxsanantonio.com)
@@ -823,7 +838,7 @@ These are in the Hyperlocal register but not in station-markets.json, so their s
 - https://local21news.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 404
 
 ### KEPR (keprtv.com)
-- https://keprtv.com: homepage HTTP 429
+- http://www.triyaknews.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: hosted on triyaknews.com
 - https://www.triyaknews.com/feed/: hosted on triyaknews.com
 - https://www.triyaknews.com/rss/: hosted on triyaknews.com
 - https://www.triyaknews.com/arc/outboundfeeds/rss/?outputType=xml: hosted on triyaknews.com
@@ -865,7 +880,7 @@ These are in the Hyperlocal register but not in station-markets.json, so their s
 - https://stl30.com/arc/outboundfeeds/rss/?outputType=xml: hosted on stl30.com
 
 ### KGWC (wyomingnewsnow.com)
-- https://wyomingnewsnow.com: homepage HTTP 429
+- http://www.wyomingnewsnow.tv/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: hosted on wyomingnewsnow.tv
 - https://www.wyomingnewsnow.tv/feed/: hosted on wyomingnewsnow.tv
 - https://www.wyomingnewsnow.tv/rss/: hosted on wyomingnewsnow.tv
 - https://www.wyomingnewsnow.tv/arc/outboundfeeds/rss/?outputType=xml: hosted on wyomingnewsnow.tv
@@ -894,23 +909,30 @@ These are in the Hyperlocal register but not in station-markets.json, so their s
 
 ### WKBT (wkbt.com)
 - http://www.news8000.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: HTTP 429
-- https://www.news8000.com/feed/: HTTP 429
-- https://www.news8000.com/rss/: HTTP 404
+- https://www.news8000.com/feed/: HTTP 404
+- https://www.news8000.com/rss/: HTTP 429
 - https://www.news8000.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
 - https://www.news8000.com/?rss=y: HTTP 429
 
 ### WBUP (abc10up.com)
 - https://abc10up.com: homepage ERR_TLS_CERT_ALTNAME_INVALID
 
+### KJNB (kjnbtv.com)
+- http://www.kjnbtv.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: HTTP 429
+- https://www.kjnbtv.com/feed/: HTTP 429
+- https://www.kjnbtv.com/rss/: HTTP 429
+- https://www.kjnbtv.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
+- https://www.kjnbtv.com/?rss=y: not a feed
+
 ### KTBY (youralaskalink.com)
-- http://www.youralaskalink.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: HTTP 429
+- http://www.youralaskalink.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: feed is empty
 - https://www.youralaskalink.com/feed/: HTTP 429
 - https://www.youralaskalink.com/rss/: HTTP 429
 - https://www.youralaskalink.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
 - https://www.youralaskalink.com/?rss=y: HTTP 429
 
 ### KYUR (youralaskalink.com)
-- http://www.youralaskalink.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: HTTP 429
+- http://www.youralaskalink.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: feed is empty
 - https://www.youralaskalink.com/feed/: HTTP 429
 - https://www.youralaskalink.com/rss/: HTTP 429
 - https://www.youralaskalink.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
@@ -924,25 +946,25 @@ These are in the Hyperlocal register but not in station-markets.json, so their s
 - https://www.twinstates.news/?rss=y: hosted on twinstates.news
 
 ### WHBQ (fox13memphis.com)
-- https://fox13memphis.com: homepage HTTP 429
-- https://www.fox13memphis.com/feed/: HTTP 429
+- http://www.fox13memphis.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: feed is empty
+- https://www.fox13memphis.com/feed/: HTTP 404
 - https://www.fox13memphis.com/rss/: HTTP 429
-- https://www.fox13memphis.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
+- https://www.fox13memphis.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 404
 - https://www.fox13memphis.com/?rss=y: HTTP 429
 
 ### KEZI (kezi.com)
 - http://www.kezi.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: feed is empty
 - https://www.kezi.com/feed/: HTTP 429
-- https://www.kezi.com/rss/: HTTP 429
+- https://www.kezi.com/rss/: HTTP 404
 - https://www.kezi.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
-- https://www.kezi.com/?rss=y: HTTP 429
+- https://www.kezi.com/?rss=y: not a feed
 
 ### KDRV (kdrv.com)
-- http://www.kdrv.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: feed is empty
+- http://www.kdrv.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: HTTP 429
 - https://www.kdrv.com/feed/: HTTP 429
 - https://www.kdrv.com/rss/: HTTP 429
 - https://www.kdrv.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
-- https://www.kdrv.com/?rss=y: not a feed
+- https://www.kdrv.com/?rss=y: HTTP 429
 
 ### WRAL (wral.com)
 - https://www.wral.com/feed/: HTTP 404
@@ -1004,7 +1026,7 @@ These are in the Hyperlocal register but not in station-markets.json, so their s
 - https://foxlexington.com/?rss=y: HTTP 403
 
 ### KVOA (kvoa.com)
-- http://www.kvoa.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: HTTP 429
+- http://www.kvoa.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: feed is empty
 - https://www.kvoa.com/feed/: HTTP 404
 - https://www.kvoa.com/rss/: HTTP 404
 - https://www.kvoa.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
@@ -1012,9 +1034,9 @@ These are in the Hyperlocal register but not in station-markets.json, so their s
 
 ### KITV (kitv.com)
 - http://www.kitv.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: HTTP 429
-- https://www.kitv.com/feed/: HTTP 404
+- https://www.kitv.com/feed/: HTTP 429
 - https://www.kitv.com/rss/: HTTP 404
-- https://www.kitv.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 404
+- https://www.kitv.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
 - https://www.kitv.com/?rss=y: HTTP 429
 
 ### WSET (wset.com)
@@ -1038,12 +1060,26 @@ These are in the Hyperlocal register but not in station-markets.json, so their s
 - https://www.channel3000.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
 - https://www.channel3000.com/?rss=y: HTTP 429
 
+### WJRT (abc12.com)
+- http://www.abc12.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: HTTP 429
+- https://www.abc12.com/feed/: HTTP 429
+- https://www.abc12.com/rss/: HTTP 429
+- https://www.abc12.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 404
+- https://www.abc12.com/?rss=y: HTTP 429
+
 ### WOLO (wolo.com)
 - https://www.abccolumbia.com/feed/: hosted on abccolumbia.com
 - https://www.abccolumbia.com/rss/: hosted on abccolumbia.com
 - https://www.abccolumbia.com/arc/outboundfeeds/rss/?outputType=xml: hosted on abccolumbia.com
 - https://www.abccolumbia.com/?rss=y: hosted on abccolumbia.com
 - https://www.abccolumbia.com/news/local/index.rss: hosted on abccolumbia.com
+
+### WPSD (wpsdlocal6.com)
+- http://www.wpsdlocal6.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: HTTP 429
+- https://www.wpsdlocal6.com/feed/: HTTP 404
+- https://www.wpsdlocal6.com/rss/: HTTP 429
+- https://www.wpsdlocal6.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
+- https://www.wpsdlocal6.com/?rss=y: HTTP 429
 
 ### WTVH (cnycentral.com)
 - https://cnycentral.com/news/local/index.rss: HTTP 400
@@ -1053,23 +1089,23 @@ These are in the Hyperlocal register but not in station-markets.json, so their s
 - https://cnycentral.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 404
 
 ### WICS (newschannel20.com)
-- http://www.newschannel20.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: HTTP 429
+- http://www.newschannel20.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: feed is empty
 - https://www.newschannel20.com/feed/: HTTP 429
-- https://www.newschannel20.com/rss/: HTTP 404
+- https://www.newschannel20.com/rss/: HTTP 429
 - https://www.newschannel20.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
 - https://www.newschannel20.com/?rss=y: HTTP 429
 
 ### WRSP (foxillinois.com)
-- https://foxillinois.com: homepage HTTP 429
+- http://www.foxillinois.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: feed is empty
 - https://www.foxillinois.com/feed/: HTTP 429
 - https://www.foxillinois.com/rss/: HTTP 429
 - https://www.foxillinois.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
-- https://www.foxillinois.com/?rss=y: HTTP 429
+- https://www.foxillinois.com/?rss=y: not a feed
 
 ### KTBS (ktbs.com)
 - http://www.ktbs.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: feed is empty
-- https://www.ktbs.com/feed/: HTTP 429
-- https://www.ktbs.com/rss/: HTTP 429
+- https://www.ktbs.com/feed/: HTTP 404
+- https://www.ktbs.com/rss/: HTTP 404
 - https://www.ktbs.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
 - https://www.ktbs.com/?rss=y: HTTP 429
 
@@ -1094,13 +1130,6 @@ These are in the Hyperlocal register but not in station-markets.json, so their s
 - https://www.wjcl.com/?rss=y: not a feed
 - https://www.wjcl.com/news/local/index.rss: HTTP 404
 
-### KWWL (kwwl.com)
-- http://www.kwwl.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: feed is empty
-- https://www.kwwl.com/feed/: HTTP 404
-- https://www.kwwl.com/rss/: HTTP 429
-- https://www.kwwl.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 404
-- https://www.kwwl.com/?rss=y: HTTP 429
-
 ### WBRZ (wbrz.com)
 - https://feeds.feedburner.com/wbrz/news: not a station source
 - https://feeds.feedburner.com/wbrz/weather: not a station source
@@ -1112,7 +1141,7 @@ These are in the Hyperlocal register but not in station-markets.json, so their s
 - https://www.winknews.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: HTTP 429
 - https://www.winknews.com/feed/: HTTP 404
 - https://www.winknews.com/rss/: HTTP 429
-- https://www.winknews.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
+- https://www.winknews.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 404
 - https://www.winknews.com/?rss=y: not a feed
 
 ### WZVN (abc-7.com)
@@ -1130,8 +1159,8 @@ These are in the Hyperlocal register but not in station-markets.json, so their s
 - https://www.winknews.com/?rss=y: hosted on winknews.com
 
 ### WFXG (wfxg.com)
-- https://wfxg.com: homepage HTTP 429
-- https://www.wfxg.com/feed/: HTTP 429
+- http://www.wfxg.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: HTTP 429
+- https://www.wfxg.com/feed/: HTTP 404
 - https://www.wfxg.com/rss/: HTTP 429
 - https://www.wfxg.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
 - https://www.wfxg.com/?rss=y: HTTP 429
@@ -1140,7 +1169,7 @@ These are in the Hyperlocal register but not in station-markets.json, so their s
 - http://www.kvrr.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: HTTP 429
 - https://www.kvrr.com/feed/: HTTP 404
 - https://www.kvrr.com/rss/: HTTP 429
-- https://www.kvrr.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 404
+- https://www.kvrr.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
 - https://www.kvrr.com/?rss=y: HTTP 429
 
 ### WFMJ (wfmj.com)
@@ -1244,8 +1273,8 @@ These are in the Hyperlocal register but not in station-markets.json, so their s
 - http://www.kake.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: HTTP 429
 - https://www.kake.com/feed/: HTTP 429
 - https://www.kake.com/rss/: HTTP 429
-- https://www.kake.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 404
-- https://www.kake.com/?rss=y: HTTP 429
+- https://www.kake.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
+- https://www.kake.com/?rss=y: not a feed
 
 ### WMSN (fox47madison.com)
 - https://fox47madison.com: homepage ENOTFOUND
@@ -1347,14 +1376,14 @@ These are in the Hyperlocal register but not in station-markets.json, so their s
 ### KHSL (actionnewsnow.com)
 - http://www.actionnewsnow.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: HTTP 429
 - https://www.actionnewsnow.com/news/local/index.rss: HTTP 429
-- https://www.actionnewsnow.com/news/index.rss: not a feed
+- https://www.actionnewsnow.com/news/index.rss: HTTP 429
 - https://www.actionnewsnow.com/feed/: HTTP 429
 - https://www.actionnewsnow.com/rss/: HTTP 429
 
 ### KNVN (actionnewsnow.com)
 - http://www.actionnewsnow.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: HTTP 429
 - https://www.actionnewsnow.com/news/local/index.rss: HTTP 429
-- https://www.actionnewsnow.com/news/index.rss: not a feed
+- https://www.actionnewsnow.com/news/index.rss: HTTP 429
 - https://www.actionnewsnow.com/feed/: HTTP 429
 - https://www.actionnewsnow.com/rss/: HTTP 429
 
@@ -1380,10 +1409,10 @@ These are in the Hyperlocal register but not in station-markets.json, so their s
 - https://www.waow.com/?rss=y: HTTP 429
 
 ### WJFW (wjfw.com)
-- http://www.wjfw.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: feed is empty
+- http://www.wjfw.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: HTTP 429
 - https://www.wjfw.com/feed/: HTTP 429
 - https://www.wjfw.com/rss/: HTTP 429
-- https://www.wjfw.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
+- https://www.wjfw.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 404
 - https://www.wjfw.com/?rss=y: HTTP 429
 
 ### KOBI (kobi5.com)
@@ -1410,6 +1439,13 @@ These are in the Hyperlocal register but not in station-markets.json, so their s
 ### KQDS (kqdsfox21.com)
 - https://kqdsfox21.com: homepage ENOTFOUND
 
+### WRDE (wboc.com)
+- http://www.wboc.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: feed is empty
+- https://www.wboc.com/feed/: HTTP 404
+- https://www.wboc.com/rss/: HTTP 404
+- https://www.wboc.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
+- https://www.wboc.com/?rss=y: HTTP 429
+
 ### KCAU (siouxlandproud.com)
 - https://siouxlandproud.com: homepage HTTP 403
 - https://siouxlandproud.com/feed/: most stories are outside the station's site or section
@@ -1431,26 +1467,12 @@ These are in the Hyperlocal register but not in station-markets.json, so their s
 - https://siouxlandnews.com/rss/: HTTP 404
 - https://siouxlandnews.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 404
 
-### WSEE (erienewsnow.com)
-- http://www.erienewsnow.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: HTTP 429
-- https://www.erienewsnow.com/feed/: HTTP 429
-- https://www.erienewsnow.com/rss/: HTTP 429
-- https://www.erienewsnow.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
-- https://www.erienewsnow.com/?rss=y: HTTP 429
-
-### WICU (erienewsnow.com)
-- http://www.erienewsnow.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: HTTP 429
-- https://www.erienewsnow.com/feed/: HTTP 429
-- https://www.erienewsnow.com/rss/: HTTP 429
-- https://www.erienewsnow.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
-- https://www.erienewsnow.com/?rss=y: HTTP 429
-
 ### KFJX (koamnewsnow.com)
 - http://www.koamnewsnow.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: HTTP 429
 - https://www.koamnewsnow.com/feed/: not a feed
 - https://www.koamnewsnow.com/rss/: HTTP 404
 - https://www.koamnewsnow.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
-- https://www.koamnewsnow.com/?rss=y: not a feed
+- https://www.koamnewsnow.com/?rss=y: HTTP 429
 
 ### KIMT (kimt.com)
 - http://www.kimt.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: feed is empty
@@ -1466,9 +1488,16 @@ These are in the Hyperlocal register but not in station-markets.json, so their s
 - https://wtov9.com/rss/: HTTP 404
 - https://wtov9.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 404
 
+### WICZ (wicz.com)
+- http://www.wicz.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: HTTP 429
+- https://www.wicz.com/feed/: HTTP 429
+- https://www.wicz.com/?feed=rss2: HTTP 429
+- https://www.wicz.com/rss/: HTTP 429
+- https://www.wicz.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
+
 ### KTEN (kten.com)
-- http://www.kten.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: feed is empty
-- https://www.kten.com/feed/: HTTP 429
+- http://www.kten.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: HTTP 429
+- https://www.kten.com/feed/: HTTP 404
 - https://www.kten.com/rss/: HTTP 429
 - https://www.kten.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
 - https://www.kten.com/?rss=y: HTTP 429
@@ -1485,6 +1514,13 @@ These are in the Hyperlocal register but not in station-markets.json, so their s
 ### WYDC (wetmtv.com)
 - https://wetmtv.com: homepage UND_ERR_CONNECT_TIMEOUT
 
+### KHQA (khqa.com)
+- http://www.khqa.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: feed is empty
+- https://www.khqa.com/feed/: HTTP 404
+- https://www.khqa.com/rss/: HTTP 404
+- https://www.khqa.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
+- https://www.khqa.com/?rss=y: HTTP 429
+
 ### KLAX (klax-tv.com)
 - http://www.klax-tv.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: HTTP 429
 - https://www.klax-tv.com/feed/: HTTP 404
@@ -1500,24 +1536,24 @@ These are in the Hyperlocal register but not in station-markets.json, so their s
 - https://www.klax-tv.com/?rss=y: HTTP 429
 
 ### WCAV (cbs19news.com)
-- https://cbs19news.com: homepage HTTP 429
+- http://www.cbs19news.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: HTTP 429
 - https://www.cbs19news.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
 - https://www.cbs19news.com/rss/: HTTP 429
-- https://www.cbs19news.com/feed/: HTTP 429
+- https://www.cbs19news.com/feed/: HTTP 404
 - https://www.cbs19news.com/?rss=y: HTTP 429
 
 ### WVAW (cbs19news.com)
-- https://cbs19news.com: homepage HTTP 429
+- http://www.cbs19news.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: HTTP 429
 - https://www.cbs19news.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
 - https://www.cbs19news.com/rss/: HTTP 429
-- https://www.cbs19news.com/feed/: HTTP 429
+- https://www.cbs19news.com/feed/: HTTP 404
 - https://www.cbs19news.com/?rss=y: HTTP 429
 
 ### WAHU (cbs19news.com)
-- https://cbs19news.com: homepage HTTP 429
+- http://www.cbs19news.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: HTTP 429
 - https://www.cbs19news.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
 - https://www.cbs19news.com/rss/: HTTP 429
-- https://www.cbs19news.com/feed/: HTTP 429
+- https://www.cbs19news.com/feed/: HTTP 404
 - https://www.cbs19news.com/?rss=y: HTTP 429
 
 ### WMDN (wgbctv.com)
@@ -1538,12 +1574,12 @@ These are in the Hyperlocal register but not in station-markets.json, so their s
 - http://www.deltanews.tv/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: HTTP 429
 - https://www.deltanews.tv/feed/: HTTP 429
 - https://www.deltanews.tv/rss/: HTTP 429
-- https://www.deltanews.tv/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
+- https://www.deltanews.tv/arc/outboundfeeds/rss/?outputType=xml: HTTP 404
 - https://www.deltanews.tv/?rss=y: HTTP 429
 
 ### KBNZ (centraloregondaily.com)
-- http://www.centraloregondaily.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: HTTP 429
-- https://www.centraloregondaily.com/feed/: HTTP 429
+- http://www.centraloregondaily.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: feed is empty
+- https://www.centraloregondaily.com/feed/: HTTP 404
 - https://www.centraloregondaily.com/rss/: HTTP 429
 - https://www.centraloregondaily.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
 - https://www.centraloregondaily.com/?rss=y: HTTP 429
@@ -1559,44 +1595,44 @@ These are in the Hyperlocal register but not in station-markets.json, so their s
 - https://www.montanarightnow.com/?rss=y: hosted on montanarightnow.com
 
 ### KCHY (wyomingnewsnow.com)
-- https://wyomingnewsnow.com: homepage HTTP 429
+- http://www.wyomingnewsnow.tv/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: hosted on wyomingnewsnow.tv
 - https://www.wyomingnewsnow.tv/feed/: hosted on wyomingnewsnow.tv
 - https://www.wyomingnewsnow.tv/rss/: hosted on wyomingnewsnow.tv
 - https://www.wyomingnewsnow.tv/arc/outboundfeeds/rss/?outputType=xml: hosted on wyomingnewsnow.tv
 - https://www.wyomingnewsnow.tv/?rss=y: hosted on wyomingnewsnow.tv
 
 ### KLWY (wyomingnewsnow.com)
-- https://wyomingnewsnow.com: homepage HTTP 429
+- http://www.wyomingnewsnow.tv/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: hosted on wyomingnewsnow.tv
 - https://www.wyomingnewsnow.tv/feed/: hosted on wyomingnewsnow.tv
 - https://www.wyomingnewsnow.tv/rss/: hosted on wyomingnewsnow.tv
 - https://www.wyomingnewsnow.tv/arc/outboundfeeds/rss/?outputType=xml: hosted on wyomingnewsnow.tv
 - https://www.wyomingnewsnow.tv/?rss=y: hosted on wyomingnewsnow.tv
 
 ### KFNB (wyomingnewsnow.com)
-- https://wyomingnewsnow.com: homepage HTTP 429
+- http://www.wyomingnewsnow.tv/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: hosted on wyomingnewsnow.tv
 - https://www.wyomingnewsnow.tv/feed/: hosted on wyomingnewsnow.tv
 - https://www.wyomingnewsnow.tv/rss/: hosted on wyomingnewsnow.tv
 - https://www.wyomingnewsnow.tv/arc/outboundfeeds/rss/?outputType=xml: hosted on wyomingnewsnow.tv
 - https://www.wyomingnewsnow.tv/?rss=y: hosted on wyomingnewsnow.tv
 
 ### KTVO (ktvo.com)
-- https://ktvo.com: homepage HTTP 429
-- https://www.ktvo.com/feed/: HTTP 404
+- http://www.ktvo.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: feed is empty
+- https://www.ktvo.com/feed/: HTTP 429
 - https://www.ktvo.com/rss/: HTTP 429
 - https://www.ktvo.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
-- https://www.ktvo.com/?rss=y: HTTP 429
+- https://www.ktvo.com/?rss=y: not a feed
 
 ### KCJO (newspressnow.com)
 - http://www.newspressnow.com//?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: not a feed
 - https://www.newspressnow.com/feed/: HTTP 404
-- https://www.newspressnow.com/rss/: HTTP 429
+- https://www.newspressnow.com/rss/: HTTP 404
 - https://www.newspressnow.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
 - https://www.newspressnow.com/?rss=y: HTTP 429
 
 ### KNPG (newspressnow.com)
 - http://www.newspressnow.com//?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: not a feed
 - https://www.newspressnow.com/feed/: HTTP 404
-- https://www.newspressnow.com/rss/: HTTP 429
+- https://www.newspressnow.com/rss/: HTTP 404
 - https://www.newspressnow.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
 - https://www.newspressnow.com/?rss=y: HTTP 429
 
@@ -1620,6 +1656,9 @@ These are in the Hyperlocal register but not in station-markets.json, so their s
 - https://www.crossroadstoday.com/rss/: HTTP 429
 - https://www.crossroadstoday.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
 - https://www.crossroadstoday.com/?rss=y: HTTP 429
+
+### WHDH (whdh.com)
+- https://whdh.com: homepage timed out
 
 ### KMEX (www.univision.com/local/los-angeles-kmex)
 - https://www.univision.com/local/los-angeles-kmex/feed/: HTTP 404
@@ -1671,15 +1710,15 @@ These are in the Hyperlocal register but not in station-markets.json, so their s
 - https://www.univision.com/local/phoenix-ktvw/?rss=y: HTTP 404
 
 ### WFMZ (wfmz.com)
-- http://www.wfmz.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: feed is empty
+- http://www.wfmz.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: HTTP 429
 - https://www.wfmz.com/feed/: HTTP 404
 - https://www.wfmz.com/rss/: HTTP 404
 - https://www.wfmz.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
-- https://www.wfmz.com/?rss=y: HTTP 429
+- https://www.wfmz.com/?rss=y: not a feed
 
 ### WBKB (wbkb11.com)
-- http://www.wbkb11.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: HTTP 429
+- http://www.wbkb11.com/search/?f=rss&t=article&l=50&s=start_time&sd=desc&k%5B%5D=%23topstory: feed is empty
 - https://www.wbkb11.com/feed/: HTTP 404
 - https://www.wbkb11.com/rss/: not a feed
 - https://www.wbkb11.com/arc/outboundfeeds/rss/?outputType=xml: HTTP 429
-- https://www.wbkb11.com/?rss=y: HTTP 429
+- https://www.wbkb11.com/?rss=y: not a feed
