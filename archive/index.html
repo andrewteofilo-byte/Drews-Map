@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Drew's Secret Map: tornado warning archive</title>
+<title>Drew's Secret Map: tornado warnings, last 7 days</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
@@ -30,17 +30,6 @@ h1{font:700 26px/1 var(--cond);margin:0}
 .notice.show{display:block}
 main{flex:1;display:grid;grid-template-columns:320px 1fr;min-height:0;position:relative}
 aside{border-right:1px solid var(--panel-edge);display:flex;flex-direction:column;min-height:0}
-.ctl{padding:12px 12px 10px;border-bottom:1px solid var(--panel-edge)}
-.tabs{display:grid;grid-template-columns:repeat(4,auto);border:1px solid var(--panel-edge);border-radius:4px;overflow:hidden}
-.tabs button{background:transparent;border:0;padding:9px 4px;cursor:pointer;font:600 15px/1 var(--cond);color:var(--muted)}
-.tabs button+button{border-left:1px solid var(--panel-edge)}
-.tabs button[aria-pressed="true"]{background:var(--text);color:var(--sky)}
-.row{display:flex;gap:6px;margin-top:10px}
-.row select,.row input,.row button{background:var(--sky);color:var(--text);border:1px solid var(--panel-edge);border-radius:4px;padding:8px;font:600 16px/1.1 var(--cond);color-scheme:dark;min-width:0}
-.row button{cursor:pointer;padding:8px 12px}
-.row button:disabled{opacity:.4;cursor:default}
-.row .grow{flex:1 1 0;width:0}
-.hint{margin:9px 0 0;font-size:13px;color:var(--muted)}
 .sum{margin:0;padding:10px 16px 6px;font:600 17px/1.25 var(--cond)}
 .sum small{display:block;font:400 13px/1.35 var(--body);color:var(--muted);margin-top:2px}
 #scroll{overflow-y:auto;min-height:0;flex:1}
@@ -54,10 +43,9 @@ aside{border-right:1px solid var(--panel-edge);display:flex;flex-direction:colum
 .mapwrap{position:relative;min-height:0;overflow:hidden}
 #map{width:100%;height:100%;display:block;cursor:grab}
 #map:active{cursor:grabbing}
-.cty{fill:var(--land);stroke:rgba(255,255,255,.08);stroke-width:.4;vector-effect:non-scaling-stroke;cursor:pointer}
+.cty{fill:var(--land);stroke:rgba(255,255,255,.08);stroke-width:.4;vector-effect:non-scaling-stroke}
 .cty:hover{stroke:var(--text);stroke-width:1.2}
 .mkt{fill:none;stroke:#8ea4c4;stroke-width:.7;stroke-opacity:.6;vector-effect:non-scaling-stroke;pointer-events:none}
-.mkt.sel{stroke:#fff;stroke-width:2.4;stroke-opacity:1}
 .states{fill:none;stroke:var(--state);stroke-width:.9;vector-effect:non-scaling-stroke;pointer-events:none}
 .poly{fill-opacity:.25;stroke-width:1.4;vector-effect:non-scaling-stroke;cursor:pointer}
 .poly:hover{fill-opacity:.5}
@@ -78,7 +66,6 @@ aside{border-right:1px solid var(--panel-edge);display:flex;flex-direction:colum
 .kind{font:700 17px/1.2 var(--cond);margin:0 44px 4px 0}
 .muted{color:var(--muted);font-size:14px}
 .panel a{color:#7fc4ff}
-.mlink{background:none;border:0;padding:0;text-decoration:underline;cursor:pointer}
 .verdict{font:600 18px/1.25 var(--cond)}
 .rlist{list-style:none;margin:6px 0 0;padding:0;font-size:14px}
 .rlist li{padding:6px 0;border-bottom:1px solid var(--panel-edge)}
@@ -102,7 +89,6 @@ pre{white-space:pre-wrap;font:13px/1.45 var(--body);background:var(--sky);paddin
   main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1.35fr)}
   .mapwrap{grid-row:1}
   aside{grid-row:2;border-right:0;border-top:1px solid var(--panel-edge)}
-  .row select,.row input{font-size:16px}
   .key{left:8px;bottom:8px;font-size:12px;padding:5px 8px}
   .zoomctl{right:8px;bottom:8px}.zoomctl button{width:40px;height:40px}
   .panel{position:fixed;top:auto;left:0;right:0;width:100%;height:72dvh;z-index:20;border-left:0;border-top:1px solid var(--panel-edge);border-radius:12px 12px 0 0;transform:translateY(105%);padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
@@ -113,20 +99,12 @@ pre{white-space:pre-wrap;font:13px/1.45 var(--body);background:var(--sky);paddin
 </head>
 <body>
 <header>
-  <h1>Drew's Secret Map</h1><span class="sub">Tornado warning archive</span>
+  <h1>Drew's Secret Map</h1><span class="sub">Tornado warnings, last 7 days</span>
   <nav class="app-switch" aria-label="Switch page"><a href="../">Live warnings</a><a class="cur" href="./" aria-current="page">Archive</a></nav>
 </header>
 <div class="notice" id="notice" role="status"></div>
 <main>
-  <aside aria-label="Find past tornado warnings">
-    <div class="ctl">
-      <div class="tabs" id="tabs" role="group" aria-label="Browse by">
-        <button type="button" data-tab="week">Last 7 days</button><button type="button" data-tab="day">Day</button><button type="button" data-tab="place">Place</button><button type="button" data-tab="emerg">Emergencies</button>
-      </div>
-      <div class="row" id="dayrow" hidden><button type="button" id="dprev" aria-label="Day before">‹</button><input class="grow" type="date" id="day" min="1986-01-01" aria-label="US day"><button type="button" id="dnext" aria-label="Day after">›</button></div>
-      <div class="row" id="placerow" hidden><select class="grow" id="place" aria-label="TV market or state"></select><select id="year" aria-label="Year"></select></div>
-      <p class="hint" id="hint"></p>
-    </div>
+  <aside aria-label="Tornado warnings from the last 7 days">
     <div id="scroll"><p class="sum" id="sum" aria-live="polite">Loading…</p><ol class="list" id="list"></ol></div>
   </aside>
   <div class="mapwrap" id="mapwrap">
@@ -140,12 +118,12 @@ pre{white-space:pre-wrap;font:13px/1.45 var(--body);background:var(--sky);paddin
 <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
 <script>
-/* An archive of US tornado warnings. Everything past comes from Iowa State University's
+/* US tornado warnings from the last 7 days. They come from Iowa State University's
    Iowa Environmental Mesonet (IEM). The live warnings map is the front page, one folder up. */
 const IEM = 'https://mesonet.agron.iastate.edu';
 const ATLAS_URL = 'https://cdn.jsdelivr.net/npm/us-atlas@3/counties-albers-10m.json';   // pre-projected, Alaska + Hawaii inset
 const COUNTY_LINES = 'https://cdn.jsdelivr.net/npm/us-atlas@3/counties-10m.json';       // unprojected, for the radar picture
-const FIRST_YEAR = 1986, DAY = 864e5, HOUR = 36e5;
+const DAY = 864e5, HOUR = 36e5;
 const COLORS = {e:'#ff5ad9', p:'#a855ff', t:'#ff3b3b'};
 const ST = {'01':'AL','02':'AK','04':'AZ','05':'AR','06':'CA','08':'CO','09':'CT','10':'DE','11':'DC','12':'FL','13':'GA','15':'HI','16':'ID','17':'IL','18':'IN','19':'IA','20':'KS','21':'KY','22':'LA','23':'ME','24':'MD','25':'MA','26':'MI','27':'MN','28':'MS','29':'MO','30':'MT','31':'NE','32':'NV','33':'NH','34':'NJ','35':'NM','36':'NY','37':'NC','38':'ND','39':'OH','40':'OK','41':'OR','42':'PA','44':'RI','45':'SC','46':'SD','47':'TN','48':'TX','49':'UT','50':'VT','51':'VA','53':'WA','54':'WV','55':'WI','56':'WY'};
 const FIPS_ALIASES = {
@@ -157,14 +135,12 @@ const norm = f => { f = String(f).padStart(5,'0').slice(-5); return FIPS_ALIASES
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const isoZ = t => new Date(t).toISOString().slice(0, 19) + 'Z';
-const ymd = t => new Date(t).toISOString().slice(0, 10);
 const nice = n => { n = String(n || ''); return n !== n.toUpperCase() ? n : n.toLowerCase().replace(/(^|[\s\-\/(.])([a-z])/g, (m, a, b) => a + b.toUpperCase()); };   // ALL CAPS names, for display only
 const plural = (n, w) => `${n.toLocaleString('en-AU')} ${w}${n === 1 ? '' : 's'}`;
 
-let topo, countyName = new Map(), stateName = new Map(), nameToFips = new Map();
-let countyToMarket = new Map(), markets = new Map(), rank = new Map(), townGrid = null;
-let tab = 'week', rows = [], pick = null, run = 0, shade = null, note = '';
-let place = '', year = new Date().getUTCFullYear(), day = '';
+let topo, countyName = new Map(), stateName = new Map();
+let countyToMarket = new Map(), rank = new Map(), townGrid = null;
+let rows = [], pick = null, note = '';
 
 /* ---------- Times ---------- */
 // Local clock for a warning: the state's zone, split by longitude where a state has two
@@ -214,10 +190,6 @@ function where(geom){   // biggest town inside a warning, and the TV markets its
   const t = top || near;
   return {place: t ? `${top ? '' : 'near '}${t[0]}, ${t[1]}` : '', st: t ? t[1] : '', lon, mkts: [...mk].sort((a, b) => (rank.get(a) ?? 999) - (rank.get(b) ?? 999))};
 }
-const plain = s => s.toLowerCase().normalize('NFD').replace(/[^a-z ]/g, '').replace(/\b(county|parish|borough|city of|census area)\b/g, '').replace(/^st /, 'saint ').replace(/\s/g, '');
-function countiesOf(locations){   // "Cotton [OK], Tillman [OK]" -> FIPS
-  return [...String(locations || '').matchAll(/([^,\[]+)\[([A-Z]{2})\]/g)].map(m => nameToFips.get(m[2] + plain(m[1]))).filter(Boolean);
-}
 
 /* ---------- Loading warnings ---------- */
 const cache = new Map();
@@ -247,66 +219,26 @@ async function shapes(a, b, wfo){
       seen: any(q => /OBSERVED/i.test(q.tornadotag || '')) ? 'Observed' : any(q => /RADAR/i.test(q.tornadotag || '')) ? 'Radar indicated' : ''};
   }).sort((x, y) => y.start - x.start);
 }
-// A light row from one of IEM's event lists: no shape until it's opened
-function lightRow(e, st, level){
-  const start = Date.parse(e.issue), fips = countiesOf(e.locations);
-  return {key: [e.wfo, new Date(start).getUTCFullYear(), e.eventid].join('.'), wfo: e.wfo, etn: e.eventid, start, end: Date.parse(e.expire), geom: null, fips, st, tz: zoneFor(st, -95), level: level || 't', seen: '',
-    place: String(e.locations || '').replace(/ \[[A-Z]{2}\]/g, ''), mkts: [...new Set(fips.map(f => countyToMarket.get(f)).filter(Boolean))]};
-}
 async function load(){
-  const me = ++run, now = Date.now(); let out = [];
-  rows = []; shade = null; note = ''; closePanel();
-  syncControls(); $('sum').textContent = 'Loading…'; $('list').innerHTML = ''; paint();
-  try {
-    if (tab === 'week') out = await shapes(now - 7 * DAY, now);
-    else if (tab === 'day'){ const a = Date.parse(day + 'T12:00:00Z'); out = await shapes(a, Math.min(a + DAY, Math.max(now, a + 1))); }
-    else if (tab === 'emerg'){
-      const seen = new Set(), gj = await getJSON(IEM + '/json/vtec_emergencies.py');
-      for (const e of gj.events || []) if (e.phenomena === 'TO'){
-        const st = [].concat(e.states || '').join(',').split(/[ ,]+/)[0], r = lightRow(e, st, 'e');
-        r.place = [].concat(e.states || '').join(',').split(/[ ,]+/).map(s => [...stateName].find(([f]) => ST[f] === s)?.[1] || s).join(', ');
-        if (!seen.has(r.key)){ seen.add(r.key); out.push(r); }
-      }
-    }
-    else if (place){
-      const [kind, id] = [place[0], place.slice(2)], want = kind === 'm' ? new Set(markets.get(id)) : null;
-      const sts = kind === 's' ? [id] : [...new Set(markets.get(id).map(f => ST[f.slice(0, 2)]))];
-      const got = await Promise.all(sts.map(s => getJSON(`${IEM}/json/vtec_events_bystate.py?state=${s}&year=${year}&phenomena=TO&significance=W`).then(j => (j.events || []).map(e => lightRow(e, s)))));
-      const by = new Map(); shade = new Map();
-      for (const r of got.flat()) if (!by.has(r.key) && (!want || r.fips.some(f => want.has(f)))) by.set(r.key, r);
-      out = [...by.values()];
-      for (const r of out) for (const f of r.fips) if (want ? want.has(f) : ST[f.slice(0, 2)] === id) shade.set(f, (shade.get(f) || 0) + 1);
-      // Mark the emergencies; a miss here only costs the colour
-      try { const em = new Set((await getJSON(IEM + '/json/vtec_emergencies.py')).events.filter(e => e.phenomena === 'TO').map(e => [e.wfo, new Date(e.issue).getUTCFullYear(), e.eventid].join('.'))); for (const r of out) if (em.has(r.key)) r.level = 'e'; } catch(e){}
-    }
-  } catch(e){ if (me === run) note = "Couldn't reach Iowa State's archive. Try again in a minute."; }
-  if (me !== run) return;
-  rows = out.sort((x, y) => y.start - x.start);
+  const now = Date.now();
+  try { rows = await shapes(now - 7 * DAY, now); }
+  catch(e){ note = "Couldn't reach Iowa State's archive. Reload the page in a minute to try again."; }
   renderList(); paint();
 }
 
 /* ---------- List ---------- */
-const HINTS = {week: 'Every tornado warning in the US over the last week.', day: 'A US storm day, about 6am to 6am Central.', place: 'Pick a TV market or state, or click the map.', emerg: 'Every tornado emergency in the archive, back to 3 May 1999.'};
-function syncControls(){
-  document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === tab));
-  $('dayrow').hidden = tab !== 'day'; $('placerow').hidden = tab !== 'place';
-  $('hint').textContent = HINTS[tab];
-  $('day').value = day; $('day').max = ymd(Date.now()); $('dnext').disabled = day >= ymd(Date.now()); $('dprev').disabled = day <= FIRST_YEAR + '-01-01';
-  $('place').value = place; $('year').value = year;
-}
 const title = r => r.level === 'e' ? 'Tornado emergency' : r.level === 'p' ? 'PDS tornado warning' : 'Tornado warning';
 function renderList(){
   if (note){ $('sum').textContent = note; return; }
-  if (tab === 'place' && !place){ $('sum').textContent = 'No place picked yet'; return; }
   const n = rows.length, em = rows.filter(r => r.level === 'e').length, pds = rows.filter(r => r.level === 'p').length;
-  const per = new Map(); if (tab === 'week' || tab === 'day') for (const r of rows) for (const m of r.mkts) per.set(m, (per.get(m) || 0) + 1);
+  const per = new Map(); for (const r of rows) for (const m of r.mkts) per.set(m, (per.get(m) || 0) + 1);
   const busy = [...per].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([m, c]) => `${nice(m)} (${c})`).join(', ');
-  const extra = [tab !== 'emerg' && em ? plural(em, 'emergency').replace('emergencys', 'emergencies') : '', pds ? pds + ' PDS' : ''].filter(Boolean).join(', ');
-  $('sum').innerHTML = n ? `${tab === 'emerg' ? plural(n, 'tornado emergency').replace('emergencys', 'emergencies') : plural(n, 'tornado warning')}${extra ? ', ' + extra : ''}${busy ? `<small>Busiest: ${esc(busy)}</small>` : ''}` : `No tornado warnings ${tab === 'week' ? 'in the last 7 days' : tab === 'day' ? 'that day' : 'in ' + year}`;
+  const extra = [em ? plural(em, 'emergency').replace('emergencys', 'emergencies') : '', pds ? pds + ' PDS' : ''].filter(Boolean).join(', ');
+  $('sum').innerHTML = n ? `${plural(n, 'tornado warning')}${extra ? ', ' + extra : ''}${busy ? `<small>Busiest: ${esc(busy)}</small>` : ''}` : 'No tornado warnings in the last 7 days';
   let last = '';
   $('list').innerHTML = rows.map((r, i) => {
-    const g = tab === 'emerg' ? fmt(r.start, 'UTC', {year:'numeric'}) : dayWords(r.start, r.tz), head = g !== last ? `<li class="grp">${esc(g)}</li>` : ''; last = g;
-    return `${head}<li><button type="button" data-i="${i}" aria-current="${r === pick}"><span class="bar" style="background:${COLORS[r.level]}"></span><span><span class="nm">${esc(r.place || 'Unknown area')}</span><span class="ev">${esc([tab === 'emerg' ? dayWords(r.start, r.tz) : '', clock(r.start, r.tz, true), r.level !== 't' && tab !== 'emerg' ? title(r) : '', r.seen === 'Observed' ? 'Observed' : '', tab !== 'place' && r.mkts[0] ? nice(r.mkts[0]) : ''].filter(Boolean).join(' · '))}</span></span></button></li>`;
+    const g = dayWords(r.start, r.tz), head = g !== last ? `<li class="grp">${esc(g)}</li>` : ''; last = g;
+    return `${head}<li><button type="button" data-i="${i}" aria-current="${r === pick}"><span class="bar" style="background:${COLORS[r.level]}"></span><span><span class="nm">${esc(r.place || 'Unknown area')}</span><span class="ev">${esc([clock(r.start, r.tz, true), r.level !== 't' ? title(r) : '', r.seen === 'Observed' ? 'Observed' : '', r.mkts[0] ? nice(r.mkts[0]) : ''].filter(Boolean).join(' · '))}</span></span></button></li>`;
   }).join('');
 }
 
@@ -336,10 +268,9 @@ function zoomBox([[x0, y0], [x1, y1]], max){
 function drawBase(){
   const tip = $('tip');
   gCty.selectAll('path').data(topojson.feature(topo, topo.objects.counties).features).join('path').attr('class', 'cty').attr('d', path)
-    .on('click', (e, d) => { const m = countyToMarket.get(norm(d.id)); if (m) openMarket(m); })
     .on('mousemove', (e, d) => {
-      const f = norm(d.id), n = shade && shade.get(f), r = $('mapwrap').getBoundingClientRect();
-      tip.innerHTML = `<b>${esc(countyName.get(d.id))}, ${ST[d.id.slice(0, 2)] || ''}</b>${esc(nice(countyToMarket.get(f)))}${n ? `<br>${plural(n, 'warning')} in ${year}` : ''}`;
+      const f = norm(d.id), r = $('mapwrap').getBoundingClientRect();
+      tip.innerHTML = `<b>${esc(countyName.get(d.id))}, ${ST[d.id.slice(0, 2)] || ''}</b>${esc(nice(countyToMarket.get(f)))}`;
       tip.style.display = 'block'; tip.style.left = Math.max(0, Math.min(e.clientX - r.left + 14, r.width - 200)) + 'px'; tip.style.top = Math.min(e.clientY - r.top + 14, r.height - 70) + 'px';
     }).on('mouseleave', () => { tip.style.display = 'none'; });
   const geoms = new Map();
@@ -348,38 +279,21 @@ function drawBase(){
   gSt.append('path').attr('class', 'states').attr('d', path(topojson.mesh(topo, topo.objects.states)));
 }
 function paint(){
-  const top = shade ? Math.max(1, ...shade.values()) : 1, ramp = d3.interpolateRgb('#4a4358', '#ff5a3c');
-  gCty.selectAll('path').style('fill', d => { const n = shade && shade.get(norm(d.id)); return n ? ramp(top === 1 ? .5 : (n - 1) / (top - 1)) : null; });
-  gMkt.selectAll('path').classed('sel', d => tab === 'place' && place === 'm:' + d.id);
-  const show = rows.filter(r => r.geom && (tab === 'week' || tab === 'day' || r === pick)).reverse();
+  const show = rows.slice().reverse();
   gPoly.selectAll('path').data(show, r => r.key).join('path').attr('class', r => 'poly' + (r === pick ? ' on' : '')).attr('d', r => pathFor(r.geom)(r.geom))
     .style('fill', r => COLORS[r.level]).style('stroke', r => COLORS[r.level]).on('click', (e, r) => { e.stopPropagation(); open(r); });
   gPoly.selectAll('.on').raise();
-  $('key').innerHTML = shade ? `<span><i style="background:${ramp(top === 1 ? .5 : 0)}"></i>1 warning</span>${top > 1 ? `<span><i style="background:${ramp(1)}"></i>${top}</span>` : ''}` : `<span><i style="background:${COLORS.t}"></i>Warning</span><span><i style="background:${COLORS.p}"></i>PDS</span><span><i style="background:${COLORS.e}"></i>Emergency</span>`;
-}
-function openMarket(m){ tab = 'place'; place = 'm:' + m; load(); zoomPlace(); }
-function zoomPlace(){
-  const [k, id] = [place[0], place.slice(2)];
-  if (k === 'm'){ const f = gMkt.selectAll('path').data().find(d => d.id === id); if (f) zoomBox(path.bounds(f.geometry), 7); }
-  else if (k === 's'){ const f = topojson.feature(topo, topo.objects.states).features.find(x => ST[x.id] === id); if (f) zoomBox(path.bounds(f), 7); }
+  $('key').innerHTML = `<span><i style="background:${COLORS.t}"></i>Warning</span><span><i style="background:${COLORS.p}"></i>PDS</span><span><i style="background:${COLORS.e}"></i>Emergency</span>`;
 }
 
 /* ---------- One warning ---------- */
 function closePanel(){ stopRadar(); pick = null; $('panel').classList.remove('open'); }
-async function open(r){
+function open(r){
   stopRadar(); pick = r; $('panel').classList.add('open'); $('panel').scrollTop = 0;
   document.querySelectorAll('#list button').forEach(b => b.setAttribute('aria-current', rows[+b.dataset.i] === r));
   $('list').querySelector('[aria-current="true"]')?.scrollIntoView({block: 'nearest'});
-  if (!r.geom){
-    $('pbody').innerHTML = `<h2>${esc(r.place)}</h2><p class="muted">Loading…</p>`; paint();
-    try {
-      const full = (await shapes(r.start - 6e4, r.start + 6e4, r.wfo)).find(x => x.key === r.key);
-      if (full) Object.assign(r, full, {level: r.level === 'e' ? 'e' : full.level, counties: tab === 'emerg' ? '' : r.place});
-    } catch(e){}
-    if (pick !== r) return;
-  }
   renderPanel(r); paint();
-  if (r.geom){ zoomBox(pathFor(r.geom).bounds(r.geom), 12); drawRadar(r); loadReports(r); }
+  zoomBox(pathFor(r.geom).bounds(r.geom), 12); drawRadar(r); loadReports(r);
   loadText(r);
 }
 function renderPanel(r){
@@ -389,10 +303,9 @@ function renderPanel(r){
     <h2>${esc(r.place || 'Unknown area')}</h2>
     <p>${esc(dayWords(r.start, r.tz))}, ${esc(clock(r.start, r.tz))} to ${esc(clock(r.end, r.tz, true))}</p>
     <p class="muted">${esc(clock(r.start, syd))} ${esc(dayWords(r.start, syd))} in Sydney. In effect for ${mins} minutes${r.seen ? `. ${r.seen === 'Observed' ? 'Tornado observed' : 'Radar indicated'}` : ''}.</p>
-    ${r.mkts.length ? `<p class="muted">TV ${r.mkts.length > 1 ? 'markets' : 'market'}: ${r.mkts.map(m => `<button type="button" class="mlink" data-m="${esc(m)}">${esc(nice(m))}</button>`).join(', ')}</p>` : ''}
-    ${r.geom ? `<h3>Did it produce?</h3><div id="reps"><p class="muted">Checking storm reports…</p></div>
-    <h3>Radar</h3><div class="radar" id="rad"><div class="wait">Loading radar…</div></div><div class="rctl" id="rctl" hidden><button type="button" id="rplay">Play</button><input type="range" id="rng" min="0" value="0" aria-label="Radar time"><span id="rtime"></span></div>`
-    : `<p class="muted" style="margin-top:14px">The archive has no shape for this one, so it can't be drawn.</p>`}
+    ${r.mkts.length ? `<p class="muted">TV ${r.mkts.length > 1 ? 'markets' : 'market'}: ${r.mkts.map(m => esc(nice(m))).join(', ')}</p>` : ''}
+    <h3>Did it produce?</h3><div id="reps"><p class="muted">Checking storm reports…</p></div>
+    <h3>Radar</h3><div class="radar" id="rad"><div class="wait">Loading radar…</div></div><div class="rctl" id="rctl" hidden><button type="button" id="rplay">Play</button><input type="range" id="rng" min="0" value="0" aria-label="Radar time"><span id="rtime"></span></div>
     <details><summary>Warning text</summary><pre id="wtext">Loading…</pre></details>
     <p class="muted" style="margin-top:16px"><a href="${IEM}/vtec/?year=${new Date(r.start).getUTCFullYear()}&wfo=K${esc(r.wfo)}&phenomena=TO&significance=W&eventid=${String(r.etn).padStart(4, '0')}" target="_blank" rel="noopener">Open in Iowa State's archive</a></p>`;
 }
@@ -410,8 +323,7 @@ async function loadReports(r){
     const other = [[type(/FUNNEL|WALL CLOUD/i).length, 'funnel or wall cloud'], [type(/HAIL/i).length, 'hail'], [type(/WND|WIND/i).length, 'wind']].filter(x => x[0]).map(([n, w]) => `${n} ${w}`).join(', ');
     const seen = new Set(), uniq = tor.filter(p => { const k = p.valid + p.city; if (seen.has(k)) return false; seen.add(k); return true; });
     html = `<p class="verdict">${uniq.length ? `Yes, ${plural(uniq.length, 'tornado report')} inside the warning` : 'No tornado reports inside the warning'}</p>${other ? `<p class="muted">Also reported: ${other}.</p>` : ''}
-      ${uniq.length ? `<ul class="rlist">${uniq.slice(0, 8).map(p => `<li><b>${esc(clock(Date.parse(p.valid), r.tz))}</b> ${esc([nice(p.city), p.county && nice(p.county) + ' County'].filter(Boolean).join(', '))}${p.remark ? `<br><span class="muted">${esc(p.remark)}</span>` : ''}</li>`).join('')}</ul>` : ''}
-      ${!inside.length && new Date(r.start).getUTCFullYear() < 2004 ? '<p class="muted">Storm reports from this far back are patchy, so that may not mean much.</p>' : ''}`;
+      ${uniq.length ? `<ul class="rlist">${uniq.slice(0, 8).map(p => `<li><b>${esc(clock(Date.parse(p.valid), r.tz))}</b> ${esc([nice(p.city), p.county && nice(p.county) + ' County'].filter(Boolean).join(', '))}${p.remark ? `<br><span class="muted">${esc(p.remark)}</span>` : ''}</li>`).join('')}</ul>` : ''}`;
   } catch(e){ html = `<p class="muted">Couldn't load the storm reports.</p>`; }
   if (pick === r && $('reps')) $('reps').innerHTML = html;
 }
@@ -457,15 +369,9 @@ function drawRadar(r){
   const tick = () => { if (rad !== me || !me.playing) return; const n = me.frames.length; show((me.at + 1) % n); me.timer = setTimeout(tick, me.at === n - 1 ? 1400 : 450); };
   const play = on => { me.playing = on; clearTimeout(me.timer); $('rplay').textContent = on ? 'Pause' : 'Play'; if (on) tick(); };
   (async () => {
-    // N0Q (sharper) starts in late 2010; N0R covers 1995 on
-    let got = [];
-    for (const prod of r.start > Date.UTC(2010, 10, 14) ? ['N0Q', 'N0R'] : r.start > Date.UTC(1995, 0, 1) ? ['N0R'] : []){
-      got = (await Promise.all(times.map(t => frame(t, prod)))).filter(f => f.ok);
-      if (rad !== me) return;
-      if (got.length) break;
-    }
+    const got = (await Promise.all(times.map(t => frame(t, 'N0Q')))).filter(f => f.ok);
     if (rad !== me) return;
-    if (!got.length){ box.querySelector('.wait').textContent = r.start < Date.UTC(1995, 0, 1) ? 'The radar archive starts in 1995' : 'No radar in the archive for this one'; return; }
+    if (!got.length){ box.querySelector('.wait').textContent = 'No radar in the archive for this one'; return; }
     box.querySelector('.wait').remove(); got.reverse().forEach(f => box.prepend(f.el)); me.frames = got.reverse();
     $('rctl').hidden = false; $('rng').max = me.frames.length - 1; $('rplay').hidden = me.frames.length < 2;
     show(0);
@@ -474,13 +380,7 @@ function drawRadar(r){
 }
 
 /* ---------- Wiring ---------- */
-$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; tab = b.dataset.tab; load(); if (tab === 'place' && place) zoomPlace(); else svg.transition().duration(still ? 0 : 400).call(zoom.transform, d3.zoomIdentity); });
-$('day').addEventListener('change', e => { if (/^\d{4}-\d\d-\d\d$/.test(e.target.value) && +e.target.value.slice(0, 4) >= FIRST_YEAR && e.target.value <= ymd(Date.now())){ day = e.target.value; load(); } });
-for (const [id, d] of [['dprev', -1], ['dnext', 1]]) $(id).addEventListener('click', () => { day = ymd(Date.parse(day + 'T12:00:00Z') + d * DAY); load(); });
-$('place').addEventListener('change', e => { place = e.target.value; load(); zoomPlace(); });
-$('year').addEventListener('change', e => { year = +e.target.value; load(); });
 $('list').addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b) open(rows[+b.dataset.i]); });
-$('pbody').addEventListener('click', e => { const b = e.target.closest('button[data-m]'); if (b){ year = new Date(pick.start).getUTCFullYear(); openMarket(b.dataset.m); } });
 const shut = () => { closePanel(); document.querySelectorAll('#list [aria-current="true"]').forEach(b => b.setAttribute('aria-current', 'false')); paint(); };
 $('close').addEventListener('click', shut);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') shut(); });
@@ -494,17 +394,12 @@ $('zreset').addEventListener('click', () => svg.transition().call(zoom.transform
   try { [topo, cw, stations, towns] = await Promise.all([get(ATLAS_URL), get('../county-dma-crosswalk.json'), get('../data/station-markets.json').catch(() => null), get('../data/towns.json').catch(() => null)]); }
   catch(e){ $('notice').textContent = "The map didn't load. Check the connection and reload."; $('notice').classList.add('show'); $('sum').textContent = ''; return; }
   for (const g of topo.objects.states.geometries) stateName.set(g.id, g.properties.name);
-  for (const g of topo.objects.counties.geometries){ countyName.set(g.id, g.properties.name); const k = ST[g.id.slice(0, 2)] + plain(g.properties.name); if (!nameToFips.has(k)) nameToFips.set(k, norm(g.id)); }
-  for (const [f, m] of Object.entries(cw.crosswalk)){ if (f[0] === '_') continue; countyToMarket.set(norm(f), m); if (!markets.has(m)) markets.set(m, []); markets.get(m).push(norm(f)); }
+  for (const g of topo.objects.counties.geometries){ countyName.set(g.id, g.properties.name); }
+  for (const [f, m] of Object.entries(cw.crosswalk)){ if (f[0] === '_') continue; countyToMarket.set(norm(f), m); }
   for (const s of stations?.stations || []) if (s.dma_rank) rank.set(s.dma, s.dma_rank);
   if (towns){ townGrid = new Map(); for (const t of towns){ const k = Math.floor(t[3]) + ',' + Math.floor(t[4]); if (!townGrid.has(k)) townGrid.set(k, []); townGrid.get(k).push(t); } }
-  const opt = (v, l) => `<option value="${esc(v)}">${esc(l)}</option>`;
-  $('place').innerHTML = opt('', 'Pick a market or state') + `<optgroup label="TV markets">${[...markets.keys()].sort((a, b) => nice(a).localeCompare(nice(b))).map(m => opt('m:' + m, nice(m))).join('')}</optgroup><optgroup label="States">${[...stateName].filter(([f]) => ST[f]).sort((a, b) => a[1].localeCompare(b[1])).map(([f, n]) => opt('s:' + ST[f], n)).join('')}</optgroup>`;
-  $('year').innerHTML = d3.range(year, FIRST_YEAR - 1, -1).map(y => opt(y, y)).join('');
-  day = ymd(Date.now() - 36 * HOUR);
   drawBase();
-  const want = new URLSearchParams(location.search).get('market');   // ?market=NAME opens that market
-  if (want && markets.has(want)) openMarket(want); else load();
+  load();
 })();
 </script>
 </body>
