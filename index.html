@@ -172,6 +172,16 @@ pre.mdtext{white-space:pre-wrap;font-size:12.5px;line-height:1.4;background:var(
 .radar .rmode button{font:inherit;font-size:11.5px;line-height:1;padding:5px 8px;border:0;background:transparent;color:var(--muted);cursor:pointer}
 .radar .rmode button+button{border-left:1px solid var(--panel-edge)}
 .radar .rmode button[aria-pressed="true"]{background:var(--panel-edge);color:var(--text)}
+.radar.looping > img{display:none}
+.radar .fr{position:absolute;inset:0;visibility:hidden}
+.radar .fr.on{visibility:visible}
+.radar .rloop{position:absolute;left:6px;right:6px;bottom:6px;z-index:2;display:flex;align-items:center;gap:7px;pointer-events:none}
+.radar .rloop > *{pointer-events:auto}
+.radar .rloop button{font:600 12px/1 var(--body);background:rgba(11,22,38,.9);color:var(--text);border:1px solid var(--panel-edge);border-radius:4px;padding:6px 9px;cursor:pointer;white-space:nowrap}
+.radar .rloop button:hover{border-color:var(--text)}
+.radar .rloop input{flex:1;min-width:50px;margin:0;accent-color:#58a6ff}
+.radar .rloop span{font-size:11.5px;background:rgba(11,22,38,.9);border-radius:4px;padding:5px 7px;white-space:nowrap}
+.radar .rloop [hidden]{display:none}
 .rcap{font-size:12.5px;color:var(--muted);margin:0 0 4px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .rcap a{color:var(--text)}
 .hidden-note{font-size:13px;color:var(--muted);margin:-6px 0 12px}
@@ -365,6 +375,9 @@ const HISTORY_URL = 'https://mesonet.agron.iastate.edu/geojson/sbw.geojson';   /
 const RADAR_SITES  = 'https://api.weather.gov/radar/stations';
 const NOAA_RADAR   = 'https://opengeo.ncep.noaa.gov/geoserver';        // per-site reflectivity, airport-radar velocity, national mosaic
 const IEM_TILES    = 'https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0';  // NEXRAD single-site tiles (N0S velocity, N0B reflectivity)
+const IEM_STAMPED  = 'https://mesonet.agron.iastate.edu/c/tile.py/1.0.0';      // the same tiles for one exact past scan (kept in the browser's cache)
+const IEM_SCANS    = 'https://mesonet.agron.iastate.edu/json/radar.py?operation=list';  // which scans exist
+const LOOP_MINS = 40, LOOP_MAX = 12;   // how far back a loop goes, and the most pictures in it
 const LSR_URL      = 'https://mesonet.agron.iastate.edu/geojson/lsr.py?hours=3';   // NWS local storm reports, last 3 hours
 const IEM_CURRENT  = 'https://mesonet.agron.iastate.edu/json/ridge_current.py?product=';  // latest scan time per site
 // N0U (the old base velocity) stopped in 2023; N0S storm-relative velocity and N0B super-res reflectivity are live
@@ -382,7 +395,8 @@ function loadLibreFrame(){
     if (!past || !past.length) return null;
     const f = past[past.length - 1];
     const host = meta.host && !/localhost/.test(meta.host) ? meta.host : LIBRE_SERVER;
-    return {template: `${host}${f.path}/256/{z}/{x}/{y}/6/1_1.png`, time: f.time * 1000};
+    const one = f => ({template: `${host}${f.path}/256/{z}/{x}/{y}/6/1_1.png`, time: f.time * 1000});
+    return {...one(f), frames: past.map(one)};
   }).catch(() => null);
   return libreFrameP;
 }
@@ -1591,7 +1605,28 @@ function radarSources(entry, centre, bbox, W, H, tick, scans, mode){
   return out;
 }
 
+// Radar choices per warning, so a panel refresh doesn't undo them: key -> {mode, loop}
+const radarChoice = new Map();
+// The scans a loop is made of, oldest first: [{time, template, maxZ}]
+async function loopFrames(entry, centre, scans, mode){
+  const since = Date.now() - LOOP_MINS * 60000;
+  const thin = list => list.length <= LOOP_MAX ? list : Array.from({length: LOOP_MAX}, (_, i) => list[Math.round(i * (list.length - 1) / (LOOP_MAX - 1))]);
+  if (WINTER_RADAR.test(entry.cls.event)){
+    const lib = await loadLibreFrame();
+    if (lib && lib.frames) return {label: 'Radar loop with snow in its own colours (LibreWXR)', site: null, list: thin(lib.frames.filter(f => f.time >= since)).map(f => ({...f, maxZ: 12}))};
+  }
+  const site = nearestSite(centre, 'NEXRAD', 230);
+  if (!site) return {label: '', site: null, list: []};
+  const id3 = site.id.slice(1), prod = mode === 'vel' ? 'N0S' : 'N0B', iso = t => new Date(t).toISOString().slice(0, 16) + 'Z';
+  const r = await fetch(`${IEM_SCANS}&product=${prod}&radar=${id3}&start=${iso(since)}&end=${iso(Date.now() + 60000)}`, {cache: 'no-store'});
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const list = ((await r.json()).scans || []).map(x => ({time: Date.parse(x.ts), maxZ: 11,
+    template: `${IEM_STAMPED}/ridge::${id3}-${prod}-${x.ts.replace(/\D/g, '').slice(0, 12)}/{z}/{x}/{y}.png`})).filter(x => isFinite(x.time)).sort((a, b) => a.time - b.time);
+  return {label: `${mode === 'vel' ? 'Storm-relative velocity' : 'Reflectivity'} loop, ${site.id} (Iowa Mesonet)`, site, list: thin(list)};
+}
+
 function drawRadar(box, entry, scans){
+  const ckey = warnKey(entry.p), choice = radarChoice.get(ckey) || {};
   const W = 340, H = 210, tick = Math.floor(Date.now() / 120000);
   const geom = entry.geom;
   const rings = geom.type === 'Polygon' ? [geom.coordinates[0]] : geom.coordinates.map(pl => pl[0]);
@@ -1603,7 +1638,7 @@ function drawRadar(box, entry, scans){
   const bbox = [cx - sx/2, cy - sy/2, cx + sx/2, cy + sy/2];
   const px = ll => { const [x, y] = merc(ll); return [(x - bbox[0]) / sx * W, (bbox[3] - y) / sy * H]; };
   const centre = unmerc([cx, cy]);
-  let mode = canShowVelocity(entry) ? defaultRadarMode(entry) : 'ref';
+  let mode = canShowVelocity(entry) ? choice.mode || defaultRadarMode(entry) : 'ref';
   let sources = radarSources(entry, centre, bbox, W, H, tick, scans, mode);
   let gen = 0;   // bumped on each switch, so images still loading for the old picture are ignored
   const cap = box.nextElementSibling;
@@ -1636,24 +1671,28 @@ function drawRadar(box, entry, scans){
       img.src = src.url;
       box.prepend(img);
     } else {
-      // Map tiles covering the box
-      const z = Math.max(4, Math.min(src.maxZ || 11, Math.floor(Math.log2((2 * HALF) / (256 * sx / W)))));
-      const span = (2 * HALF) / 2 ** z;
-      const tx0 = Math.floor((bbox[0] + HALF) / span), tx1 = Math.floor((bbox[2] + HALF) / span);
-      const ty0 = Math.floor((HALF - bbox[3]) / span), ty1 = Math.floor((HALF - bbox[1]) / span);
-      let pending = 0, failed = 0, loaded = 0;
-      for (let tx = tx0; tx <= tx1; tx++) for (let ty = ty0; ty <= ty1; ty++){
-        pending++;
-        const img = new Image();
-        const left = (tx * span - HALF - bbox[0]) / sx * W, top = (bbox[3] - (HALF - ty * span)) / sy * H, size = span / sx * W;
-        Object.assign(img.style, {left: pct(left, W), top: pct(top, H), width: pct(size, W), height: pct(span / sy * H, H)});
-        img.onload = () => { loaded++; if (loaded + failed === pending && loaded) done(); };
-        img.onerror = () => { failed++; if (failed === pending) tryNext(i + 1, g); else if (loaded + failed === pending) done(); };
-        img.src = src.template.replace('{z}', z).replace('{x}', tx).replace('{y}', ty);
-        box.prepend(img);
-      }
+      tileLayer(src.template, src.maxZ, box, ok => ok ? done() : tryNext(i + 1, g));
     }
   };
+  // Lay map tiles over the box inside `host`, then say whether any of them loaded
+  function tileLayer(template, maxZ, host, finished){
+    const z = Math.max(4, Math.min(maxZ || 11, Math.floor(Math.log2((2 * HALF) / (256 * sx / W)))));
+    const span = (2 * HALF) / 2 ** z;
+    const tx0 = Math.floor((bbox[0] + HALF) / span), tx1 = Math.floor((bbox[2] + HALF) / span);
+    const ty0 = Math.floor((HALF - bbox[3]) / span), ty1 = Math.floor((HALF - bbox[1]) / span);
+    let pending = 0, failed = 0, loaded = 0;
+    const settle = () => { if (loaded + failed === pending) finished(loaded > 0); };
+    for (let tx = tx0; tx <= tx1; tx++) for (let ty = ty0; ty <= ty1; ty++){
+      pending++;
+      const img = new Image();
+      const left = (tx * span - HALF - bbox[0]) / sx * W, top = (bbox[3] - (HALF - ty * span)) / sy * H, size = span / sx * W;
+      Object.assign(img.style, {left: pct(left, W), top: pct(top, H), width: pct(size, W), height: pct(span / sy * H, H)});
+      img.onload = () => { loaded++; settle(); };
+      img.onerror = () => { failed++; settle(); };
+      img.src = template.replace('{z}', z).replace('{x}', tx).replace('{y}', ty);
+      host.prepend(img);
+    }
+  }
 
   // Overlay: county lines, the warning polygon, storm position and motion, radar site
   const line = d3.geoPath(d3.geoTransform({point(lon, lat){ const [x, y] = px([lon, lat]); this.stream.point(x, y); }}));
@@ -1693,21 +1732,106 @@ function drawRadar(box, entry, scans){
     sw.addEventListener('click', e => {
       const b = e.target.closest('button');
       if (!b || b.dataset.m === mode) return;
+      const wasLooping = !!loop;
+      stopLoop();
       mode = b.dataset.m;
+      radarChoice.set(ckey, {mode, loop: wasLooping});
       mark();
       sources = radarSources(entry, centre, bbox, W, H, tick, scans, mode);
       gen++;
       cap.textContent = 'Loading radar…';
       tryNext(0);
+      if (wasLooping) startLoop();
     });
     mark();
     box.appendChild(sw);
   }
+  // Loop: plays the last 40 minutes of scans
+  let loop = null;   // {frames: [{time, el, ok}], at, playing, timer, listed}
+  const bar = document.createElement('div');
+  bar.className = 'rloop';
+  bar.innerHTML = '<button type="button">▶ Loop</button><input type="range" min="0" value="0" step="1" hidden aria-label="Time in the loop"><span hidden></span>';
+  const [lbtn, lrange, ltime] = bar.children;
+  box.appendChild(bar);
+  const showFrame = i => {
+    loop.at = i;
+    loop.frames.forEach((f, k) => f.el.classList.toggle('on', k === i));
+    lrange.value = i;
+    const f = loop.frames[i], mins = Math.max(0, Math.round((Date.now() - f.time) / 60000));
+    ltime.textContent = `${sydFmt.format(new Date(f.time))} · ${mins < 1 ? 'now' : mins + ' min ago'}`;
+  };
+  const step = () => {
+    if (!loop || !loop.playing) return;
+    if (!box.isConnected){ stopLoop(); return; }   // the panel moved on
+    const n = loop.frames.length;
+    for (let k = 1; k <= n; k++){ const i = (loop.at + k) % n; if (loop.frames[i].ok){ showFrame(i); break; } }
+    loop.timer = setTimeout(step, loop.at === n - 1 ? 1500 : 420);   // rest on the newest scan
+  };
+  const setPlaying = on => { loop.playing = on; clearTimeout(loop.timer); lbtn.textContent = on ? '❚❚' : '▶'; lbtn.setAttribute('aria-label', on ? 'Pause the loop' : 'Play the loop'); if (on) step(); };
+  const addFrame = src => new Promise(res => {
+    const el = document.createElement('div'); el.className = 'fr';
+    const f = {time: src.time, el, ok: false};
+    box.prepend(el);
+    tileLayer(src.template, src.maxZ, el, ok => { f.ok = ok; res(f); });
+  });
+  function stopLoop(){
+    if (loop){ clearTimeout(loop.timer); loop.frames.forEach(f => f.el.remove()); }
+    loop = null;
+    box.classList.remove('looping');
+    lbtn.textContent = '▶ Loop'; lbtn.disabled = false; lrange.hidden = ltime.hidden = true;
+  }
+  async function startLoop(){
+    const g = gen;
+    lbtn.textContent = 'Loading loop…'; lbtn.disabled = true;
+    let got = null, frames = [];
+    try { got = await loopFrames(entry, centre, scans, mode); frames = (await Promise.all(got.list.map(addFrame))); } catch(e){}
+    const good = frames.filter(f => f.ok);
+    frames.filter(f => !f.ok || g !== gen).forEach(f => f.el.remove());
+    if (g !== gen) return;
+    lbtn.disabled = false;
+    if (good.length < 2){
+      good.forEach(f => f.el.remove());
+      lbtn.textContent = '▶ Loop'; ltime.hidden = false; ltime.textContent = 'No loop available right now';
+      radarChoice.set(ckey, {mode, loop: false});
+      return;
+    }
+    radarChoice.set(ckey, {mode, loop: true});
+    loop = {frames: good, at: good.length - 1, playing: true, timer: null, listed: Date.now()};
+    lrange.max = good.length - 1; lrange.hidden = ltime.hidden = false;
+    box.classList.add('looping');
+    gen++;   // the still picture no longer owns the caption
+    cap.innerHTML = `<span>${esc(got.label)}${got.site ? `, ${Math.round(got.site.km)} km away` : ''}, ${good.length} scans</span>` +
+      (got.site ? `<a href="https://radar.weather.gov/station/${esc(got.site.id.toLowerCase())}/standard" target="_blank" rel="noopener">Full radar loop</a>` : '');
+    showFrame(0);
+    lbtn.textContent = '❚❚'; lbtn.setAttribute('aria-label', 'Pause the loop');
+    loop.timer = setTimeout(step, 420);
+  }
+  // Called when the panel redraws around a running loop: pick up scans that have come in since
+  box.freshenLoop = async () => {
+    if (!loop || Date.now() - loop.listed < 120000) return;
+    loop.listed = Date.now();
+    try {
+      const mine = loop, got = await loopFrames(entry, centre, scans, mode);
+      const last = mine.frames[mine.frames.length - 1].time;
+      for (const src of got.list.filter(x => x.time > last)){
+        const f = await addFrame(src);
+        if (loop !== mine){ f.el.remove(); return; }
+        if (!f.ok){ f.el.remove(); continue; }
+        mine.frames.push(f);
+        if (mine.frames.length > LOOP_MAX || Date.now() - mine.frames[0].time > (LOOP_MINS + 5) * 60000){ mine.frames.shift().el.remove(); mine.at = Math.max(0, mine.at - 1); }
+      }
+      lrange.max = mine.frames.length - 1;
+      showFrame(Math.min(mine.at, mine.frames.length - 1));
+    } catch(e){ /* keep playing what's there */ }
+  };
+  lbtn.addEventListener('click', () => { if (loop) setPlaying(!loop.playing); else startLoop(); });
+  lrange.addEventListener('input', () => { if (loop){ setPlaying(false); showFrame(+lrange.value); } });
   tryNext(0);
+  if (choice.loop) startLoop();   // it was looping before this warning was updated
 }
 
 function fillRadars(list){
-  const boxes = [...document.querySelectorAll('#pbody .radar[data-i]')];
+  const boxes = [...document.querySelectorAll('#pbody .radar[data-i]:not(.looping)')];
   const needSnow = boxes.some(b => { const e = list[+b.dataset.i]; return e && WINTER_RADAR.test(e.cls.event); });
   Promise.all([radarSitesReady, loadScanTimes('N0S'), loadScanTimes('N0B'), loadCountyOutlines(), needSnow ? loadLibreFrame() : null]).then(([, n0s, n0b, counties, libre]) => boxes.forEach(box => {
     if (!box.isConnected) return;       // the panel was redrawn in the meantime
@@ -1821,7 +1945,7 @@ function renderPanel(id){
       ${wline}
       <p class="small">${marine ? 'Waters: ' + esc(p.areaDesc || '') + '<br>Off the coast of ' + esc(names.join(', ')) + '<br>' : mode === 'counties' ? '' : esc(names.join(', ')) + '<br>'}${esc(p.senderName || '')}</p>
       ${also}
-      ${(WINTER_RADAR.test(cls.event) ? winterCount++ < 2 : geom && RADAR_EVENTS.test(cls.event) && radarCount++ < 3) ? `<div class="radar" data-i="${i}"></div><p class="rcap">Loading radar…</p>` : ''}
+      ${(WINTER_RADAR.test(cls.event) ? winterCount++ < 2 : geom && RADAR_EVENTS.test(cls.event) && radarCount++ < 3) ? `<div class="radar" data-i="${i}" data-pid="${esc(p.id)}"></div><p class="rcap">Loading radar…</p>` : ''}
       ${p.description ? `<details><summary>Full text</summary><pre>${esc(p.description)}${p.instruction ? '\n\n' + esc(p.instruction) : ''}</pre></details>` : ''}
     </div>`;
   }).join('') : `<p class="later">No active NWS alerts at the levels shown.</p>`;
@@ -1830,6 +1954,8 @@ function renderPanel(id){
 
   // Worth watching: the station links go first, above everything else
   const linksFirst = mode !== 'counties' && list.some(a => (scoreById.get(a.p.id)?.score ?? 0) >= LINKS_SCORE);
+  // A running loop survives the panel's regular redraws, unless its warning has been updated
+  const looping = new Map([...$('pbody').querySelectorAll('.radar.looping')].map(b => [b.dataset.pid, [b, b.nextElementSibling]]));
   $('pbody').innerHTML = `
     <h2>${esc(displayName(m.name))}</h2>
     <p class="meta">${esc(metaBits.join(', '))}</p>
@@ -1843,6 +1969,14 @@ function renderPanel(id){
     ${warnings}
     ${hidden}
     ${mode === 'counties' || linksFirst ? '' : watchHTML(m.name)}`;
+  for (const b of $('pbody').querySelectorAll('.radar[data-pid]')){
+    const old = looping.get(b.dataset.pid);
+    if (!old) continue;
+    old[0].dataset.i = b.dataset.i;
+    b.nextElementSibling.replaceWith(old[1]);
+    b.replaceWith(old[0]);
+    old[0].freshenLoop();
+  }
   fillRadars(list);
 }
 
