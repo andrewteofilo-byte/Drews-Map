@@ -158,6 +158,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const isoZ = t => new Date(t).toISOString().slice(0, 19) + 'Z';
 const ymd = t => new Date(t).toISOString().slice(0, 10);
+const nice = n => { n = String(n || ''); return n !== n.toUpperCase() ? n : n.toLowerCase().replace(/(^|[\s\-\/(.])([a-z])/g, (m, a, b) => a + b.toUpperCase()); };   // ALL CAPS names, for display only
 const plural = (n, w) => `${n.toLocaleString('en-AU')} ${w}${n === 1 ? '' : 's'}`;
 
 let topo, countyName = new Map(), stateName = new Map(), nameToFips = new Map();
@@ -285,7 +286,7 @@ async function load(){
 }
 
 /* ---------- List ---------- */
-const HINTS = {week: 'Every tornado warning in the US over the last week.', day: 'A US storm day, about 6am to 6am Central.', place: 'Pick a TV market or state, or click the map.', emerg: 'Every tornado emergency on record, back to 3 May 1999.'};
+const HINTS = {week: 'Every tornado warning in the US over the last week.', day: 'A US storm day, about 6am to 6am Central.', place: 'Pick a TV market or state, or click the map.', emerg: 'Every tornado emergency in the archive, back to 3 May 1999.'};
 function syncControls(){
   document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === tab));
   $('dayrow').hidden = tab !== 'day'; $('placerow').hidden = tab !== 'place';
@@ -299,13 +300,13 @@ function renderList(){
   if (tab === 'place' && !place){ $('sum').textContent = 'No place picked yet'; return; }
   const n = rows.length, em = rows.filter(r => r.level === 'e').length, pds = rows.filter(r => r.level === 'p').length;
   const per = new Map(); if (tab === 'week' || tab === 'day') for (const r of rows) for (const m of r.mkts) per.set(m, (per.get(m) || 0) + 1);
-  const busy = [...per].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([m, c]) => `${m} (${c})`).join(', ');
+  const busy = [...per].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([m, c]) => `${nice(m)} (${c})`).join(', ');
   const extra = [tab !== 'emerg' && em ? plural(em, 'emergency').replace('emergencys', 'emergencies') : '', pds ? pds + ' PDS' : ''].filter(Boolean).join(', ');
   $('sum').innerHTML = n ? `${tab === 'emerg' ? plural(n, 'tornado emergency').replace('emergencys', 'emergencies') : plural(n, 'tornado warning')}${extra ? ', ' + extra : ''}${busy ? `<small>Busiest: ${esc(busy)}</small>` : ''}` : `No tornado warnings ${tab === 'week' ? 'in the last 7 days' : tab === 'day' ? 'that day' : 'in ' + year}`;
   let last = '';
   $('list').innerHTML = rows.map((r, i) => {
     const g = tab === 'emerg' ? fmt(r.start, 'UTC', {year:'numeric'}) : dayWords(r.start, r.tz), head = g !== last ? `<li class="grp">${esc(g)}</li>` : ''; last = g;
-    return `${head}<li><button type="button" data-i="${i}" aria-current="${r === pick}"><span class="bar" style="background:${COLORS[r.level]}"></span><span><span class="nm">${esc(r.place || 'Unknown area')}</span><span class="ev">${esc([tab === 'emerg' ? dayWords(r.start, r.tz) : '', clock(r.start, r.tz, true), r.level !== 't' && tab !== 'emerg' ? title(r) : '', r.seen === 'Observed' ? 'Observed' : '', tab !== 'place' && r.mkts[0] ? r.mkts[0] : ''].filter(Boolean).join(' · '))}</span></span></button></li>`;
+    return `${head}<li><button type="button" data-i="${i}" aria-current="${r === pick}"><span class="bar" style="background:${COLORS[r.level]}"></span><span><span class="nm">${esc(r.place || 'Unknown area')}</span><span class="ev">${esc([tab === 'emerg' ? dayWords(r.start, r.tz) : '', clock(r.start, r.tz, true), r.level !== 't' && tab !== 'emerg' ? title(r) : '', r.seen === 'Observed' ? 'Observed' : '', tab !== 'place' && r.mkts[0] ? nice(r.mkts[0]) : ''].filter(Boolean).join(' · '))}</span></span></button></li>`;
   }).join('');
 }
 
@@ -338,7 +339,7 @@ function drawBase(){
     .on('click', (e, d) => { const m = countyToMarket.get(norm(d.id)); if (m) openMarket(m); })
     .on('mousemove', (e, d) => {
       const f = norm(d.id), n = shade && shade.get(f), r = $('mapwrap').getBoundingClientRect();
-      tip.innerHTML = `<b>${esc(countyName.get(d.id))}, ${ST[d.id.slice(0, 2)] || ''}</b>${esc(countyToMarket.get(f) || '')}${n ? `<br>${plural(n, 'warning')} in ${year}` : ''}`;
+      tip.innerHTML = `<b>${esc(countyName.get(d.id))}, ${ST[d.id.slice(0, 2)] || ''}</b>${esc(nice(countyToMarket.get(f)))}${n ? `<br>${plural(n, 'warning')} in ${year}` : ''}`;
       tip.style.display = 'block'; tip.style.left = Math.max(0, Math.min(e.clientX - r.left + 14, r.width - 200)) + 'px'; tip.style.top = Math.min(e.clientY - r.top + 14, r.height - 70) + 'px';
     }).on('mouseleave', () => { tip.style.display = 'none'; });
   const geoms = new Map();
@@ -388,7 +389,7 @@ function renderPanel(r){
     <h2>${esc(r.place || 'Unknown area')}</h2>
     <p>${esc(dayWords(r.start, r.tz))}, ${esc(clock(r.start, r.tz))} to ${esc(clock(r.end, r.tz, true))}</p>
     <p class="muted">${esc(clock(r.start, syd))} ${esc(dayWords(r.start, syd))} in Sydney. In effect for ${mins} minutes${r.seen ? `. ${r.seen === 'Observed' ? 'Tornado observed' : 'Radar indicated'}` : ''}.</p>
-    ${r.mkts.length ? `<p class="muted">TV ${r.mkts.length > 1 ? 'markets' : 'market'}: ${r.mkts.map(m => `<button type="button" class="mlink" data-m="${esc(m)}">${esc(m)}</button>`).join(', ')}</p>` : ''}
+    ${r.mkts.length ? `<p class="muted">TV ${r.mkts.length > 1 ? 'markets' : 'market'}: ${r.mkts.map(m => `<button type="button" class="mlink" data-m="${esc(m)}">${esc(nice(m))}</button>`).join(', ')}</p>` : ''}
     ${r.geom ? `<h3>Did it produce?</h3><div id="reps"><p class="muted">Checking storm reports…</p></div>
     <h3>Radar</h3><div class="radar" id="rad"><div class="wait">Loading radar…</div></div><div class="rctl" id="rctl" hidden><button type="button" id="rplay">Play</button><input type="range" id="rng" min="0" value="0" aria-label="Radar time"><span id="rtime"></span></div>`
     : `<p class="muted" style="margin-top:14px">The archive has no shape for this one, so it can't be drawn.</p>`}
@@ -409,7 +410,7 @@ async function loadReports(r){
     const other = [[type(/FUNNEL|WALL CLOUD/i).length, 'funnel or wall cloud'], [type(/HAIL/i).length, 'hail'], [type(/WND|WIND/i).length, 'wind']].filter(x => x[0]).map(([n, w]) => `${n} ${w}`).join(', ');
     const seen = new Set(), uniq = tor.filter(p => { const k = p.valid + p.city; if (seen.has(k)) return false; seen.add(k); return true; });
     html = `<p class="verdict">${uniq.length ? `Yes, ${plural(uniq.length, 'tornado report')} inside the warning` : 'No tornado reports inside the warning'}</p>${other ? `<p class="muted">Also reported: ${other}.</p>` : ''}
-      ${uniq.length ? `<ul class="rlist">${uniq.slice(0, 8).map(p => `<li><b>${esc(clock(Date.parse(p.valid), r.tz))}</b> ${esc([p.city, p.county && p.county + ' County'].filter(Boolean).join(', '))}${p.remark ? `<br><span class="muted">${esc(p.remark)}</span>` : ''}</li>`).join('')}</ul>` : ''}
+      ${uniq.length ? `<ul class="rlist">${uniq.slice(0, 8).map(p => `<li><b>${esc(clock(Date.parse(p.valid), r.tz))}</b> ${esc([nice(p.city), p.county && nice(p.county) + ' County'].filter(Boolean).join(', '))}${p.remark ? `<br><span class="muted">${esc(p.remark)}</span>` : ''}</li>`).join('')}</ul>` : ''}
       ${!inside.length && new Date(r.start).getUTCFullYear() < 2004 ? '<p class="muted">Storm reports from this far back are patchy, so that may not mean much.</p>' : ''}`;
   } catch(e){ html = `<p class="muted">Couldn't load the storm reports.</p>`; }
   if (pick === r && $('reps')) $('reps').innerHTML = html;
@@ -498,7 +499,7 @@ $('zreset').addEventListener('click', () => svg.transition().call(zoom.transform
   for (const s of stations?.stations || []) if (s.dma_rank) rank.set(s.dma, s.dma_rank);
   if (towns){ townGrid = new Map(); for (const t of towns){ const k = Math.floor(t[3]) + ',' + Math.floor(t[4]); if (!townGrid.has(k)) townGrid.set(k, []); townGrid.get(k).push(t); } }
   const opt = (v, l) => `<option value="${esc(v)}">${esc(l)}</option>`;
-  $('place').innerHTML = opt('', 'Pick a market or state') + `<optgroup label="TV markets">${[...markets.keys()].sort().map(m => opt('m:' + m, m)).join('')}</optgroup><optgroup label="States">${[...stateName].filter(([f]) => ST[f]).sort((a, b) => a[1].localeCompare(b[1])).map(([f, n]) => opt('s:' + ST[f], n)).join('')}</optgroup>`;
+  $('place').innerHTML = opt('', 'Pick a market or state') + `<optgroup label="TV markets">${[...markets.keys()].sort((a, b) => nice(a).localeCompare(nice(b))).map(m => opt('m:' + m, nice(m))).join('')}</optgroup><optgroup label="States">${[...stateName].filter(([f]) => ST[f]).sort((a, b) => a[1].localeCompare(b[1])).map(([f, n]) => opt('s:' + ST[f], n)).join('')}</optgroup>`;
   $('year').innerHTML = d3.range(year, FIRST_YEAR - 1, -1).map(y => opt(y, y)).join('');
   day = ymd(Date.now() - 36 * HOUR);
   drawBase();
