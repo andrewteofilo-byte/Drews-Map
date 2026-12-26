@@ -40,6 +40,8 @@ aside{border-right:1px solid var(--panel-edge);display:flex;flex-direction:colum
 .bar{border-radius:2px}
 .nm{display:block;font:600 16px/1.2 var(--cond)}
 .ev{display:block;font-size:13px;color:var(--muted)}
+.tor{display:inline-block;font:700 12px/1 var(--body);background:#ffd400;color:#13233a;border-radius:3px;padding:3px 5px;margin-left:7px;vertical-align:1px}
+.sum .tor{margin-left:0;margin-top:3px}
 .mapwrap{position:relative;min-height:0;overflow:hidden}
 #map{width:100%;height:100%;display:block;cursor:grab}
 #map:active{cursor:grabbing}
@@ -232,6 +234,27 @@ async function load(coming){
   if (have) show(have.list);
   try { show(await coming); if (!shown) show([]); }
   catch(e){ if (!have){ note = "Couldn't reach Iowa State's archive. Reload the page in a minute to try again."; renderList(); } else $('sum').insertAdjacentHTML('beforeend', '<small>Couldn\'t check for newer ones just now.</small>'); }
+  loadMarks();
+}
+
+// Mark the warnings with a tornado report inside them. Saved ones show first, then a fresh check,
+// since reports keep coming in for days as the damage is surveyed.
+const TOR_REPORT = /^(TORNADO|LANDSPOUT|WATERSPOUT)/i;
+const inWarning = (r, lon, lat, t) => t >= r.start - 6 * 6e4 && t <= r.end + 11 * 6e4 && inGeom(lat, lon, r.geom);
+let marks = null;   // [[lon, lat, time], ...]
+try { marks = JSON.parse(localStorage.getItem('dsm-week-reports')); if (!Array.isArray(marks)) marks = null; } catch(e){}
+async function loadMarks(){
+  if (!rows.length) return;
+  try {
+    const a = Math.min(...rows.map(r => r.start)) - 10 * 6e4, b = Math.max(...rows.map(r => r.end)) + 15 * 6e4;
+    const x = await fetch(`${IEM}/geojson/lsr.geojson?sts=${isoZ(a)}&ets=${isoZ(b)}&wfos=${[...new Set(rows.map(r => r.wfo))].join(',')}`);
+    if (!x.ok) return;
+    const got = ((await x.json()).features || []).filter(f => TOR_REPORT.test(f.properties.typetext || '') && f.geometry && Array.isArray(f.geometry.coordinates)).map(f => [...f.geometry.coordinates.slice(0, 2), Date.parse(f.properties.valid)]);
+    if (JSON.stringify(got) === JSON.stringify(marks)) return;
+    marks = got;
+    try { localStorage.setItem('dsm-week-reports', JSON.stringify(marks)); } catch(e){}
+    renderList();
+  } catch(e){ /* the list works without the marks */ }
 }
 
 /* ---------- List ---------- */
@@ -243,10 +266,12 @@ function renderList(){
   const busy = [...per].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([m, c]) => `${nice(m)} (${c})`).join(', ');
   const extra = [em ? plural(em, 'emergency').replace('emergencys', 'emergencies') : '', pds ? pds + ' PDS' : ''].filter(Boolean).join(', ');
   $('sum').innerHTML = n ? `${plural(n, 'tornado warning')}${extra ? ', ' + extra : ''}${busy ? `<small>Busiest: ${esc(busy)}</small>` : ''}` : 'No tornado warnings in the last 7 days';
+  const hit = new Set(marks ? rows.filter(r => marks.some(([lon, lat, t]) => inWarning(r, lon, lat, t))) : []);
+  if (marks && n) $('sum').insertAdjacentHTML('beforeend', `<small>${hit.size ? `<b class="tor">Tornado reported</b> in ${hit.size} of them` : 'No tornado reports in any of them so far'}</small>`);
   let last = '';
   $('list').innerHTML = rows.map((r, i) => {
     const g = dayWords(r.start, r.tz), head = g !== last ? `<li class="grp">${esc(g)}</li>` : ''; last = g;
-    return `${head}<li><button type="button" data-i="${i}" aria-current="${r === pick}"><span class="bar" style="background:${COLORS[r.level]}"></span><span><span class="nm">${esc(r.place || 'Unknown area')}</span><span class="ev">${esc([clock(r.start, r.tz, true), r.level !== 't' ? title(r) : '', r.seen === 'Observed' ? 'Observed' : '', r.mkts[0] ? nice(r.mkts[0]) : ''].filter(Boolean).join(' · '))}</span></span></button></li>`;
+    return `${head}<li><button type="button" data-i="${i}" aria-current="${r === pick}"><span class="bar" style="background:${COLORS[r.level]}"></span><span><span class="nm">${esc(r.place || 'Unknown area')}${hit.has(r) ? '<b class="tor">Tornado reported</b>' : ''}</span><span class="ev">${esc([clock(r.start, r.tz, true), r.level !== 't' ? title(r) : '', r.seen === 'Observed' ? 'Observed' : '', r.mkts[0] ? nice(r.mkts[0]) : ''].filter(Boolean).join(' · '))}</span></span></button></li>`;
   }).join('');
 }
 
@@ -326,8 +351,8 @@ async function loadReports(r){
   let html;
   try {
     const gj = await getJSON(`${IEM}/geojson/lsr.geojson?sts=${isoZ(r.start - 5 * 6e4)}&ets=${isoZ(r.end + 10 * 6e4)}&wfos=${r.wfo}`);
-    const inside = (gj.features || []).filter(f => { const c = f.geometry && f.geometry.coordinates, t = Date.parse(f.properties.valid); return Array.isArray(c) && t >= r.start - 6 * 6e4 && t <= r.end + 11 * 6e4 && inGeom(c[1], c[0], r.geom); }).map(f => f.properties);
-    const type = re => inside.filter(p => re.test(p.typetext || '')), tor = type(/^(TORNADO|LANDSPOUT|WATERSPOUT)/i);
+    const inside = (gj.features || []).filter(f => { const c = f.geometry && f.geometry.coordinates, t = Date.parse(f.properties.valid); return Array.isArray(c) && inWarning(r, c[0], c[1], t); }).map(f => f.properties);
+    const type = re => inside.filter(p => re.test(p.typetext || '')), tor = type(TOR_REPORT);
     const other = [[type(/FUNNEL|WALL CLOUD/i).length, 'funnel or wall cloud'], [type(/HAIL/i).length, 'hail'], [type(/WND|WIND/i).length, 'wind']].filter(x => x[0]).map(([n, w]) => `${n} ${w}`).join(', ');
     const seen = new Set(), uniq = tor.filter(p => { const k = p.valid + p.city; if (seen.has(k)) return false; seen.add(k); return true; });
     html = `<p class="verdict">${uniq.length ? `Yes, ${plural(uniq.length, 'tornado report')} inside the warning` : 'No tornado reports inside the warning'}</p>${other ? `<p class="muted">Also reported: ${other}.</p>` : ''}
