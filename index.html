@@ -192,6 +192,29 @@ footer{padding:5px 18px;font-size:12px;color:var(--muted);border-top:1px solid v
 
 
 .warn .here{white-space:nowrap;display:inline-block}
+/* Alert banners: new tornado warnings, and major warnings over a city */
+.alerts{position:absolute;top:12px;left:12px;width:min(430px,calc(100% - 24px));z-index:15;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.abox{pointer-events:auto;position:relative;background:#0f1d31;border:1px solid var(--panel-edge);border-left:8px solid;border-radius:6px;padding:10px 44px 11px 13px;box-shadow:0 6px 22px rgba(0,0,0,.45);animation:drop .25s ease}
+@keyframes drop{from{transform:translateY(-14px);opacity:0}}
+.abox b{display:block;font:700 21px/1.1 var(--cond)}
+.abox p{margin:3px 0 8px;font-size:14px;color:var(--muted)}
+.abox .x{position:absolute;top:8px;right:8px;width:30px;height:30px;background:transparent;border:1px solid var(--panel-edge);border-radius:4px;cursor:pointer;font-size:17px;line-height:1}
+.abox .go{background:var(--text);color:var(--sky);border:0;border-radius:4px;padding:7px 11px;font:600 15px/1 var(--cond);cursor:pointer}
+.amore{pointer-events:auto;margin:0;font-size:13.5px;background:rgba(15,29,49,.92);border-radius:4px;padding:6px 10px}
+.qlinks{display:flex;gap:5px;padding:0 8px 8px}
+.qlinks .watch{flex:1;text-align:center;padding:6px 2px;font-size:14px}
+/* History */
+.hctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px;font-size:14px}
+.hctl select,.hctl input[type=date]{background:var(--sky);color:var(--text);border:1px solid var(--panel-edge);border-radius:4px;padding:6px 8px;font:600 15px/1 var(--cond);color-scheme:dark}
+.hsum{font-size:14.5px;margin:0 0 6px}
+.hlist{list-style:none;margin:0;padding:0}
+.hlist button{display:grid;grid-template-columns:6px 1fr;gap:10px;width:100%;text-align:left;background:transparent;border:0;border-radius:4px;padding:7px 6px;cursor:pointer}
+.hlist button:hover,.hlist button[aria-current="true"]{background:var(--sky)}
+.hlist .bar{border-radius:2px}
+.hlist .nm{display:block;font:600 16px/1.2 var(--cond)}
+.hlist .ev{display:block;font-size:13px;color:var(--muted)}
+.hpoly{fill-opacity:.16;stroke-width:1.3;vector-effect:non-scaling-stroke;cursor:pointer}
+.hpoly.on{fill-opacity:.55;stroke:#fff !important;stroke-width:2.6}
 @media (max-width:760px){
   html,body{height:100dvh}
   /* Compact header: title and clock on one line, the two button groups as swipeable rows */
@@ -232,7 +255,7 @@ footer{padding:5px 18px;font-size:12px;color:var(--muted);border-top:1px solid v
   .panel h2{font-size:26px}
   .panel .close{width:40px;height:40px}
 }
-@media (prefers-reduced-motion:reduce){.panel{transition:none}}
+@media (prefers-reduced-motion:reduce){.panel{transition:none}.abox{animation:none}}
 </style>
 </head>
 <body>
@@ -245,6 +268,9 @@ footer{padding:5px 18px;font-size:12px;color:var(--muted);border-top:1px solid v
     <button type="button" data-level="other" aria-pressed="false">Advisories</button>
     <button type="button" id="rep" aria-pressed="true" title="NWS local storm reports from the last 3 hours">Reports</button>
     <button type="button" id="mdt" aria-pressed="true" title="SPC mesoscale discussions: where a watch may be coming">MDs</button>
+    <button type="button" id="alr" aria-pressed="true" title="Banner for every new tornado warning, and for major warnings over a city of 100,000 or more">Alerts</button>
+    <button type="button" id="snd" aria-pressed="false" title="Play a chime with each alert, and notify you when this tab is in the background">Sound</button>
+    <button type="button" id="hst" aria-pressed="false" title="Look back over past warnings">History</button>
   </div>
   <label class="outlook">Outlook
     <select id="osel" aria-label="Outlook shaded on the map">
@@ -282,6 +308,7 @@ footer{padding:5px 18px;font-size:12px;color:var(--muted);border-top:1px solid v
   </aside>
   <div class="mapwrap" id="mapwrap">
     <svg id="map" viewBox="0 0 975 610" preserveAspectRatio="xMidYMid meet" aria-label="Map of US television markets coloured by most serious active NWS alert"></svg>
+    <div class="alerts" id="alerts" role="alert"></div>
     <div class="tip" id="tip"></div>
     <div class="legend" id="legend" aria-label="Alert types on the map"></div>
     <div class="zoomctl">
@@ -329,6 +356,11 @@ const OUTLOOKS = {
   ero3:  {kind:'ero',  title:'Excessive Rainfall Outlook, Day 3', short:'Rain Day 3', sources:[msQuery(ERO_MS, 2)]}
 };
 const OUTLOOK_REFRESH_MS = 900000;
+/* Alerts and quick links */
+const CITY_MIN    = 100000;   // a "city" for major-warning alerts
+const CITY_EDGE   = 8;        // km: town points are city centres, so a warning this close still covers part of the city
+const LINKS_SCORE = 50;       // watchability at which station links move to the top
+const HISTORY_URL = 'https://mesonet.agron.iastate.edu/geojson/sbw.geojson';   // Iowa State's archive of polygon warnings
 /* Radar snippets */
 const RADAR_SITES  = 'https://api.weather.gov/radar/stations';
 const NOAA_RADAR   = 'https://opengeo.ncep.noaa.gov/geoserver';        // per-site reflectivity, airport-radar velocity, national mosaic
@@ -1012,7 +1044,8 @@ function watchability(p, cls, geom, mkts, fips){
   const hail = parseFloat((params.maxHailSize || [])[0]);
   threat = Math.min(40, threat);
   // People
-  let inside = 0, path = 0, biggest = null;
+  let inside = 0, path = 0, biggest = null, city = null;
+  const isCity = t => { if (t[2] >= CITY_MIN && (!city || t[2] > city[2])) city = t; };
   const seen = new Set();
   const motion = stormTrack(p);
   if (geom && townGrid){
@@ -1021,8 +1054,9 @@ function watchability(p, cls, geom, mkts, fips){
     const la = all.map(c => c[1]), lo = all.map(c => c[0]);
     const lat0 = (Math.min(...la) + Math.max(...la)) / 2, lon0 = (Math.min(...lo) + Math.max(...lo)) / 2;
     const pad = Math.max(Math.max(...la) - lat0, Math.max(...lo) - lon0, .1);
-    for (const t of townsNear(lat0, lon0, pad)){
-      if (inGeom(t[3], t[4], geom)){ inside += t[2]; seen.add(t); if (!biggest || t[2] > biggest[2]) biggest = t; }
+    for (const t of townsNear(lat0, lon0, pad + .12)){
+      if (inGeom(t[3], t[4], geom)){ inside += t[2]; seen.add(t); isCity(t); if (!biggest || t[2] > biggest[2]) biggest = t; }
+      else if (t[2] >= CITY_MIN && edgeKm(t[3], t[4], geom) <= CITY_EDGE) isCity(t);
     }
   }
   let next = null;   // the biggest town the storm reaches in the next 25 minutes, and when
@@ -1036,7 +1070,7 @@ function watchability(p, cls, geom, mkts, fips){
       const la = motion.lat + d * Math.cos(motion.toward * r) / 111, lo = motion.lon + d * Math.sin(motion.toward * r) / (111 * Math.cos(motion.lat * r));
       for (const t of townsNear(la, lo, .2)){
         if (hit.has(t) || km(la, lo, t[3], t[4]) > 6) continue;
-        hit.add(t);
+        hit.add(t); isCity(t);
         path += t[2] * (min <= 10 ? 1.5 : 1);
         if (!next || t[2] > next.t[2]) next = {t, min};
       }
@@ -1045,7 +1079,7 @@ function watchability(p, cls, geom, mkts, fips){
   }
   if (!geom && townGrid){
     // Drawn by county (blizzards, ice storms): everyone in the listed counties, capped lower below
-    for (const f of fips) for (const t of townsByFips.get(f) || []){ inside += t[2]; if (!biggest || t[2] > biggest[2]) biggest = t; }
+    for (const f of fips) for (const t of townsByFips.get(f) || []){ inside += t[2]; isCity(t); if (!biggest || t[2] > biggest[2]) biggest = t; }
   }
   const eff = inside + path * 2;
   // People only count for as much as the threat: a plain storm over a city shouldn't outrank an observed tornado
@@ -1059,7 +1093,7 @@ function watchability(p, cls, geom, mkts, fips){
   const time = Math.round(Math.min(geom ? 15 : 5, left / 3));   // county-wide, all-day events aren't as urgent
   const ending = cls.tags.includes('Ending') ? 15 : 0;
   if (ending) why.push('Ending');
-  return {score: Math.max(0, threat + people + market + time - ending), threat, people, market, time, why, inside, path: Math.round(path), biggest, next, motion, left};
+  return {score: Math.max(0, threat + people + market + time - ending), threat, people, market, time, why, inside, path: Math.round(path), biggest, next, motion, left, city};
 }
 function badges(p){
   const out = [];
@@ -1181,9 +1215,10 @@ async function loadAlerts(){
   alertsByCounty = nextCounty;
   polygons = nextPolys.sort((a, b) => b.cls.p - a.cls.p);   // most serious drawn last, on top
   scoreTornadoes(data.features, replaced);
+  checkAlerts();
 
   $('updated').textContent = 'updated ' + sydFmt.format(new Date());
-  $('foot').textContent = `Alerts from the National Weather Service (api.weather.gov), refreshed every minute during tornado warnings, otherwise every 2 minutes. ${used} ${used === 1 ? 'alert' : 'alerts'} placed` +
+  $('foot').textContent = `Alerts from the National Weather Service (api.weather.gov), refreshed every minute while Alerts is on or tornado warnings are out, otherwise every 2 minutes. ${used} ${used === 1 ? 'alert' : 'alerts'} placed` +
     (unmatched ? `, ${unmatched} without a matching county (mostly marine and offshore zones; marine warnings only show when significant: waterspouts, 50 kt+ gusts or 1 inch+ hail).` : '.');
   paint();
 }
@@ -1202,7 +1237,7 @@ function scoreTornadoes(features, replaced){
     const fips = p.event === 'Special Marine Warning' ? [] : ((p.geocode && p.geocode.SAME) || []).map(norm).filter(x => countyToMarket.has(x));
     const w = watchability(p, cls, geom, mkts, fips);
     scores.set(p.id, w);
-    list.push({p, cls, mkts, fips, w});
+    list.push({p, cls, mkts, fips, w, geom});
   }
   // Tornado warnings always come first, then everything else; each group by score
   const isTor = x => /^Tornado (Warning|Emergency)$/.test(x.cls.event);
@@ -1220,6 +1255,7 @@ const gMarkets = root.append('g');  // market borders drawn over the counties
 const gStates = root.append('g');
 const gMD = root.append('g');       // SPC mesoscale discussion outlines
 const gPolys = root.append('g');
+const gHist = root.append('g');     // past warnings, only while History is open
 const gReports = root.append('g');
 const path = d3.geoPath();
 // The county map is pre-projected with this projection, so warning shapes line up with it
@@ -1354,13 +1390,12 @@ function paint(){
   if (showT) $('tlist').innerHTML = rankedAll.slice(0, Math.max(20, nTor + 8)).map((t, i) => {
     const w = t.w, m = markets.get(t.mkts[0]);
     const head = nTor && i === 0 ? `<li class="grp">Tornado warnings (${nTor})</li>` : nTor && i === nTor ? `<li class="grp">Other warnings</li>` : '';
-    const place = w.next && w.next.t === w.biggest ? `${w.biggest[0]}, ${w.biggest[1]} in ~${Math.max(1, Math.round(w.next.min))} min`
-      : w.biggest ? `${w.biggest[0]}, ${w.biggest[1]}` : (t.fips.length ? `${countyName.get(t.fips[0]) || t.fips[0]} County` : t.p.areaDesc);
+    const place = placeOf(t);
     const mins = Math.round(w.left);
     return `${head}<li><button type="button" data-t="${i}">
       <span class="sc" style="background:${scoreColor(w.score)}">${w.score}</span>
       <span><span class="nm">${esc(place)}${badges(t.p).map(b => `<span class="badge${b === 'Upgraded' ? ' up' : ''}">${b}</span>`).join('')}</span><span class="ev">${esc(displayName(m?.name || ''))}${t.mkts.length > 1 ? ` +${t.mkts.length - 1}` : ''} · ${esc(shortEvent(t.cls))} · ${mins} min left</span></span>
-    </button></li>`;
+    </button>${w.score >= LINKS_SCORE && m && mode !== 'counties' ? quickLinks(m.name) : ''}</li>`;
   }).join('');
 
   // Legend
@@ -1388,7 +1423,8 @@ function paint(){
     + extrasLegendHTML();
   paintExtras();
 
-  if (selected && !/^md:/.test(String(selected))) renderPanel(selected);
+  paintHistory();
+  if (selected && !/^(md:|hist$)/.test(String(selected))) renderPanel(selected);
 }
 
 /* ---------- Radar snippets ---------- */
@@ -1702,15 +1738,28 @@ function ago(iso){
 const safeUrl = u => /^https?:\/\//i.test(u || '') ? u : '';
 
 /* Live stream (or website) links for the market's stations, Big Four first */
-function watchHTML(name){
+function watchStations(name){
   const mi = marketInfo.get(name);
-  if (!mi) return '';
+  if (!mi) return [];
   const netRank = st => Math.min(...st.networks.map(n => NET_ORDER.indexOf(n)).filter(i => i >= 0), 9);
-  const list = mi.stations.filter(st => safeUrl(st.url))
+  return mi.stations.filter(st => safeUrl(st.url))
     .sort((a, b) => (b.tier === 'big4') - (a.tier === 'big4') || netRank(a) - netRank(b) || a.call.localeCompare(b.call));
-  if (!list.length) return '';
-  return `<h3>Watch coverage</h3><div class="watchlist">${list.map(st =>
-    `<a class="watch" href="${esc(st.url)}" target="_blank" rel="noopener" title="${/live|stream|watch/i.test(st.url) ? 'Live stream' : 'Station website'}">${esc(st.call)} <span class="net">${esc(st.networks.join('/'))}</span></a>`).join('')}</div>`;
+}
+const watchLink = st => `<a class="watch" href="${esc(st.url)}" target="_blank" rel="noopener" title="${/live|stream|watch/i.test(st.url) ? 'Live stream' : 'Station website'}">${esc(st.call)} <span class="net">${esc(st.networks.join('/'))}</span></a>`;
+function watchHTML(name){
+  const list = watchStations(name);
+  return list.length ? `<h3>Watch coverage</h3><div class="watchlist">${list.map(watchLink).join('')}</div>` : '';
+}
+// The market's top four stations, under the best warnings in the watchability list
+function quickLinks(name){
+  const list = watchStations(name).slice(0, 4);
+  return list.length ? `<div class="qlinks">${list.map(st => `<a class="watch" href="${esc(st.url)}" target="_blank" rel="noopener" title="${esc(st.networks.join('/'))}">${esc(st.call)}</a>`).join('')}</div>` : '';
+}
+// Where a warning is, in a few words
+function placeOf(t){
+  const w = t.w;
+  return w.next && w.next.t === w.biggest ? `${w.biggest[0]}, ${w.biggest[1]} in ~${Math.max(1, Math.round(w.next.min))} min`
+    : w.biggest ? `${w.biggest[0]}, ${w.biggest[1]}` : (t.fips.length ? `${countyName.get(t.fips[0]) || t.fips[0]} County` : t.p.areaDesc);
 }
 
 function reportsHTML(id){
@@ -1779,9 +1828,12 @@ function renderPanel(id){
   const hiddenCount = all.length - list.length;
   const hidden = hiddenCount ? `<p class="hidden-note">${hiddenCount} more ${hiddenCount === 1 ? 'alert is' : 'alerts are'} hidden by the level buttons at the top.</p>` : '';
 
+  // Worth watching: the station links go first, above everything else
+  const linksFirst = mode !== 'counties' && list.some(a => (scoreById.get(a.p.id)?.score ?? 0) >= LINKS_SCORE);
   $('pbody').innerHTML = `
     <h2>${esc(displayName(m.name))}</h2>
     <p class="meta">${esc(metaBits.join(', '))}</p>
+    ${linksFirst ? watchHTML(m.name).replace('<h3>', '<h3 style="margin-top:0">') + '<div style="height:20px"></div>' : ''}
     ${mode === 'counties' ? '' : radarsHTML(m)}
     ${picked && mode !== 'counties' ? `<p class="picked-note">You clicked ${esc(pickedName)}${countyVisible(picked).length ? `, under ${countyVisible(picked).length} ${countyVisible(picked).length === 1 ? 'alert' : 'alerts'}` : ', no alerts there at the levels shown'}.</p>` : ''}
     ${spcHTML(id)}
@@ -1790,7 +1842,7 @@ function renderPanel(id){
     <h3>Active alerts</h3>
     ${warnings}
     ${hidden}
-    ${mode === 'counties' ? '' : watchHTML(m.name)}`;
+    ${mode === 'counties' || linksFirst ? '' : watchHTML(m.name)}`;
   fillRadars(list);
 }
 
@@ -1940,6 +1992,282 @@ for (const [btn, key, get, set, load] of [['mdt', 'dsm-md', () => showMD, v => s
   });
 }
 
+/* ---------- Alerts: new tornado warnings, and major warnings over a city ---------- */
+let alertsOn = true, soundOn = false, audio = null;
+try { alertsOn = localStorage.getItem('dsm-alerts') !== 'off'; soundOn = localStorage.getItem('dsm-sound') === 'on'; } catch(e){}
+let alertSeen = null;            // warning key -> highest alert level so far; null until the first full load, which stays quiet
+let banners = [];                // [{key, t, up}], newest first
+const CITY_EVENTS = /^(Extreme Wind|Dust Storm|Snow Squall|Blizzard|Ice Storm|Hurricane|Storm Surge|Tsunami|Fire) Warning$/;
+
+/* One warning keeps the same office and number through all its updates (its VTEC), while the alert id changes each time */
+function warnKey(p){
+  const v = /\/[A-Z]\.[A-Z]{3}\.([A-Z]{4}\.[A-Z]{2}\.[A-Z]\.\d{4})\./.exec(((p.parameters || {}).VTEC || [])[0] || '');
+  return v ? v[1] : p.id;
+}
+// 0 = no alert. A warning alerts again only when it climbs to a higher level.
+function alertLevel(t){
+  const {cls, w} = t;
+  if (cls.tags.includes('Ending')) return 0;
+  if (cls.event === 'Tornado Emergency') return 4;
+  if (cls.event === 'Tornado Warning') return cls.tags.includes('PDS') ? 3 : cls.detect !== 'indicated' ? 2 : 1;
+  if (!w.city) return 0;
+  if (cls.event === 'Severe Thunderstorm Warning') return cls.tags.includes('Destructive') ? 2 : cls.tags.includes('Considerable') ? 1 : 0;
+  if (cls.event === 'Flash Flood Emergency') return 2;
+  if (cls.event === 'Flash Flood Warning') return cls.tags.includes('Considerable') ? 1 : 0;
+  return CITY_EVENTS.test(cls.event) ? 1 : 0;
+}
+function checkAlerts(){
+  if (!townGrid) return;   // cities aren't known until the town list is in
+  const live = new Map(), fresh = [], first = alertSeen === null;
+  if (first) alertSeen = new Map();
+  for (const t of ranked){
+    const key = warnKey(t.p), lv = alertLevel(t);
+    if (!live.has(key)) live.set(key, t);
+    if (!t.geom) logCountyWarning(key, t);
+    if (!lv) continue;
+    const before = alertSeen.get(key) || 0;
+    if (lv <= before) continue;
+    alertSeen.set(key, lv);
+    if (!first && alertsOn) fresh.push({key, t, up: before > 0});
+  }
+  // Drop banners for warnings that have ended, and refresh the ones still going
+  banners = banners.filter(b => live.has(b.key)).map(b => ({...b, t: live.get(b.key)}));
+  if (fresh.length){
+    const keys = new Set(fresh.map(b => b.key));
+    banners = [...fresh, ...banners.filter(b => !keys.has(b.key))];
+    const tor = fresh.some(b => /^Tornado/.test(b.t.cls.event));
+    chime(tor);
+    if (document.hidden) notifyDesktop(fresh);
+  }
+  paintBanners();
+}
+function bannerPlace(t){ return /^Tornado/.test(t.cls.event) || !t.w.city ? placeOf(t) : `${t.w.city[0]}, ${t.w.city[1]}`; }
+function bannerWhat(b){ return b.t.cls.event + (b.up ? ' upgraded' : ''); }
+function paintBanners(){
+  const show = innerWidth > 760 ? 3 : 1;
+  $('alerts').innerHTML = banners.slice(0, show).map(b => {
+    const t = b.t, m = markets.get(t.mkts[0]);
+    const bits = [displayName(m?.name || ''), ...t.cls.tags, `${Math.round(t.w.left)} min left`, `watchability ${t.w.score}`].filter(Boolean);
+    return `<div class="abox" style="border-left-color:${t.cls.color === '#000000' ? '#fff' : t.cls.color}">
+      <b>${esc(bannerWhat(b))}: ${esc(bannerPlace(t))}</b>
+      <p>${esc(bits.join(' · '))}</p>
+      <div class="watchlist"><button type="button" class="go" data-akey="${esc(b.key)}">Show on map</button>${m && mode !== 'counties' ? watchStations(m.name).slice(0, 4).map(watchLink).join('') : ''}</div>
+      <button type="button" class="x" data-aclose="${esc(b.key)}" aria-label="Dismiss this alert">×</button></div>`;
+  }).join('') + (banners.length > show ? `<p class="amore">${banners.length - show} more new ${banners.length - show === 1 ? 'warning' : 'warnings'} in the list. <button type="button" class="mlink" data-aclose="*">Dismiss all</button></p>` : '');
+  document.title = banners.length ? `⚠ ${banners[0].t.cls.event}: ${bannerPlace(banners[0].t)}` : "Drew's Secret Map";
+}
+$('alerts').addEventListener('click', e => {
+  const x = e.target.closest('[data-aclose]'), go = e.target.closest('[data-akey]');
+  const key = x ? x.dataset.aclose : go ? go.dataset.akey : null;
+  if (key === null) return;
+  const b = banners.find(b => b.key === key);
+  banners = key === '*' ? [] : banners.filter(b => b.key !== key);
+  paintBanners();
+  if (go && b){
+    const id = b.t.mkts[0];
+    pickedCounty = b.t.fips.find(f => countyToMarket.get(f) === id) || null;
+    select(id, !b.t.geom);
+    if (b.t.geom) zoomToGeom(rewind(b.t.geom));
+  }
+});
+/* The chime is a plain rising pair of notes (three times for a tornado), deliberately nothing like the US emergency alert tones */
+function chime(tornado){
+  if (!soundOn || !audio || audio.state !== 'running') return;
+  const t0 = audio.currentTime + .03;
+  for (let i = 0; i < (tornado ? 3 : 1); i++) for (const [j, hz] of [[0, 523], [1, 784]]){
+    const o = audio.createOscillator(), g = audio.createGain(), at = t0 + i * .55 + j * .18;
+    o.type = 'triangle'; o.frequency.value = hz;
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(.35, at + .02); g.gain.exponentialRampToValueAtTime(.001, at + .32);
+    o.connect(g).connect(audio.destination); o.start(at); o.stop(at + .34);
+  }
+}
+async function unlockAudio(){
+  try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); await audio.resume(); } catch(e){}
+  syncAlertButtons();
+}
+function notifyDesktop(list){
+  try {
+    if (!soundOn || !('Notification' in window) || Notification.permission !== 'granted') return;
+    const b = list[0];
+    const n = new Notification(`${bannerWhat(b)}: ${bannerPlace(b.t)}`, {body: list.length > 1 ? `and ${list.length - 1} more` : displayName(markets.get(b.t.mkts[0])?.name || ''), tag: 'dsm-' + b.key});
+    n.onclick = () => { window.focus(); n.close(); };
+  } catch(e){ /* some phones don't allow page notifications */ }
+}
+function syncAlertButtons(){
+  $('alr').setAttribute('aria-pressed', alertsOn);
+  $('snd').setAttribute('aria-pressed', soundOn && alertsOn);
+  $('snd').textContent = soundOn && alertsOn && !(audio && audio.state === 'running') ? 'Sound (click page)' : 'Sound';
+}
+$('alr').addEventListener('click', () => {
+  alertsOn = !alertsOn;
+  if (!alertsOn){ banners = []; paintBanners(); }
+  try { localStorage.setItem('dsm-alerts', alertsOn ? 'on' : 'off'); } catch(e){}
+  syncAlertButtons();
+});
+$('snd').addEventListener('click', async () => {
+  soundOn = !(soundOn && alertsOn);
+  if (soundOn) alertsOn = true;
+  try { localStorage.setItem('dsm-sound', soundOn ? 'on' : 'off'); localStorage.setItem('dsm-alerts', alertsOn ? 'on' : 'off'); } catch(e){}
+  if (soundOn){
+    await unlockAudio(); chime(false);   // so you hear what it sounds like
+    try { if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission(); } catch(e){}
+  }
+  syncAlertButtons();
+});
+// Browsers keep pages silent until you click something, so a remembered Sound setting starts on the first click
+document.addEventListener('pointerdown', e => { if (soundOn && !(audio && audio.state === 'running') && !e.target.closest('#snd')) unlockAudio(); });
+syncAlertButtons();
+
+/* ---------- History: past warnings ----------
+   Polygon warnings (tornado, severe storm, flash flood, squalls, dust, extreme wind) come from Iowa State's
+   archive, so they're there even if this page was closed. Warnings drawn by county (blizzards, ice storms,
+   hurricanes) aren't in it, so this browser keeps its own log of the ones it sees. */
+const HIST_KINDS = {TO:'Tornado Warning', SV:'Severe Thunderstorm Warning', FF:'Flash Flood Warning', EW:'Extreme Wind Warning', SQ:'Snow Squall Warning', DS:'Dust Storm Warning', MA:'Special Marine Warning'};
+let hist = {range:'24', day:'', all:false, list:null, failed:false, pick:-1};
+let countyLog = {};
+try { countyLog = JSON.parse(localStorage.getItem('dsm-log')) || {}; } catch(e){}
+function logCountyWarning(key, t){
+  const old = countyLog[key], city = t.w.city || t.w.biggest;
+  const row = {e: t.cls.event, s: old ? old.s : Date.parse(t.p.sent), x: Date.parse(t.p.ends || t.p.expires), m: [...new Set([...(old?.m || []), ...t.mkts])].slice(0, 12),
+               c: old && old.n >= (city?.[2] || 0) ? old.c : city ? `${city[0]}, ${city[1]}` : '', n: Math.max(old?.n || 0, city?.[2] || 0)};
+  if (old && old.x === row.x && old.m.length === row.m.length && old.n === row.n) return;
+  countyLog[key] = row;
+  const keep = Object.entries(countyLog).filter(([, r]) => r.s > Date.now() - 30 * 864e5).sort((a, b) => b[1].s - a[1].s).slice(0, 400);
+  countyLog = Object.fromEntries(keep);
+  try { localStorage.setItem('dsm-log', JSON.stringify(countyLog)); } catch(e){}
+}
+function histWindow(){
+  if (hist.range !== 'day') return [Date.now() - +hist.range * 36e5, Date.now()];
+  const a = Date.parse(hist.day + 'T12:00:00Z');   // a storm day runs 12Z to 12Z, about 6am to 6am Central
+  return [a, a + 864e5];
+}
+function histRow(f){
+  const p = f.properties || {}, event0 = HIST_KINDS[p.phenomena];
+  if (!event0 || p.significance !== 'W' || !f.geometry || !/Polygon/.test(f.geometry.type)) return null;
+  const emerg = p.max_is_emergency || p.is_emergency, pds = p.max_is_pds || p.is_pds, dmg = String(p.damagetag || '').toUpperCase();
+  const wind = Math.max(+p.max_windtag || 0, +p.windtag || 0), hail = Math.max(+p.max_hailtag || 0, +p.hailtag || 0);
+  const flood = String(p.max_floodtag_damage || p.floodtag_damage || '').toUpperCase(), tor = String(p.tornadotag || '').toUpperCase();
+  let event = event0, major = false; const tags = [];
+  if (p.phenomena === 'TO'){ major = true; if (emerg) event = 'Tornado Emergency'; else if (pds || dmg === 'CONSIDERABLE') tags.push('PDS'); if (tor === 'OBSERVED') tags.push('Observed'); }
+  else if (p.phenomena === 'SV'){
+    if (dmg === 'DESTRUCTIVE' || wind >= 80 || hail >= 2.75){ tags.push('Destructive'); major = true; }
+    else if (dmg === 'CONSIDERABLE' || wind >= 70 || hail >= 1.75){ tags.push('Considerable'); major = true; }
+    if (tor === 'POSSIBLE') tags.push('Tornado possible');
+    if (wind >= 60) tags.push(`${wind} mph`); if (hail >= 1) tags.push(`${hail}" hail`);
+  }
+  else if (p.phenomena === 'FF'){ if (emerg){ event = 'Flash Flood Emergency'; major = true; } else if (flood === 'CONSIDERABLE' || flood === 'CATASTROPHIC'){ tags.push('Considerable'); major = true; } }
+  else if (p.phenomena === 'EW') major = true;
+  const geometry = rewind(f.geometry), at = histPlace(f.geometry);
+  if ((p.phenomena === 'SQ' || p.phenomena === 'DS') && at.city) major = true;
+  const info = hazardInfo(event);
+  return {event, tags, major, geometry, mkts: at.mkts, place: at.place, start: Date.parse(p.issue), end: Date.parse(p.expire), p: info.p,
+          color: tags.includes('PDS') ? '#9b30ff' : tags.includes('Destructive') ? '#ff6a00' : tags.includes('Considerable') && p.phenomena === 'SV' ? '#c9a800' : event === 'Tornado Emergency' ? '#ffffff' : info.color};
+}
+// Biggest town inside a past warning, and the TV markets its towns belong to
+function histPlace(geom){
+  const all = (geom.type === 'Polygon' ? [geom.coordinates] : geom.coordinates).flatMap(pl => pl[0]);
+  const la = all.map(c => c[1]), lo = all.map(c => c[0]);
+  const a0 = (Math.min(...la) + Math.max(...la)) / 2, o0 = (Math.min(...lo) + Math.max(...lo)) / 2, pad = Math.max(Math.max(...la) - a0, Math.max(...lo) - o0, .1);
+  let top = null, near = null, nd = 80; const mk = new Set();
+  for (const t of townsNear(a0, o0, pad + .3)){
+    if (inGeom(t[3], t[4], geom)){ if (!top || t[2] > top[2]) top = t; const m = countyToMarket.get(norm(t[5])); if (m) mk.add(m); }
+    else { const d = km(a0, o0, t[3], t[4]); if (d < nd){ nd = d; near = t; } }
+  }
+  if (!mk.size && near){ const m = countyToMarket.get(norm(near[5])); if (m) mk.add(m); }
+  return {place: top ? `${top[0]}, ${top[1]}` : near ? `near ${near[0]}, ${near[1]}` : '', city: top && top[2] >= CITY_MIN,
+          mkts: [...mk].sort((a, b) => (markets.get(a)?.rank ?? 999) - (markets.get(b)?.rank ?? 999))};
+}
+let histRun = 0;
+async function loadHistory(){
+  const run = ++histRun, [a, b] = histWindow();
+  hist.list = null; hist.failed = false; hist.pick = -1;
+  renderHistory(); paintHistory();
+  let rows = [], failed = false;
+  try {
+    const iso = t => new Date(t).toISOString().slice(0, 19) + 'Z';
+    const r = await fetch(`${HISTORY_URL}?sts=${iso(a)}&ets=${iso(Math.min(b, Date.now()))}`);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const seen = new Set();
+    for (const f of (await r.json()).features || []){
+      const p = f.properties || {}, k = [p.year, p.wfo, p.phenomena, p.significance, p.eventid].join('.');
+      if (seen.has(k)) continue;
+      const row = histRow(f);
+      if (row && row.start >= a && row.start <= b){ seen.add(k); rows.push(row); }
+    }
+  } catch(e){ failed = true; }
+  if (run !== histRun) return;   // a newer choice is already loading
+  for (const r of Object.values(countyLog)) if (r.s >= a && r.s <= b){
+    const info = hazardInfo(r.e);
+    rows.push({event: r.e, tags: [], major: true, geometry: null, mkts: r.m, place: r.c, start: r.s, end: r.x, p: info.p, color: info.color});
+  }
+  hist.list = rows.sort((x, y) => y.start - x.start); hist.failed = failed;
+  renderHistory(); paintHistory();
+}
+const histShown = () => (hist.list || []).filter(r => hist.all || r.major);
+function renderHistory(){
+  if (selected !== 'hist') return;
+  const rows = histShown(), MAX = 200;
+  const count = re => rows.filter(r => re.test(r.event)).length;
+  const say = [[count(/^Tornado/), 'tornado'], [count(/^Severe/), 'severe storm'], [count(/^Flash/), 'flash flood'], [count(/^(?!Tornado|Severe|Flash)/), 'other']].filter(x => x[0]).map(([n, k]) => `${n} ${k}`).join(', ');
+  const per = new Map();
+  for (const r of rows) for (const m of r.mkts) per.set(m, (per.get(m) || 0) + 1);
+  const busy = [...per].sort((x, y) => y[1] - x[1] || (markets.get(x[0])?.rank ?? 999) - (markets.get(y[0])?.rank ?? 999)).slice(0, 6);
+  const top = $('panel').scrollTop;
+  $('pbody').innerHTML = `
+    <h2>Warning history</h2>
+    <p class="meta">Past warnings, newest first. Click one to see it on the map.</p>
+    <div class="hctl">
+      <select id="hrange" aria-label="How far back">${[['6', 'Last 6 hours'], ['24', 'Last 24 hours'], ['72', 'Last 3 days'], ['day', 'Pick a day']].map(([v, l]) => `<option value="${v}"${hist.range === v ? ' selected' : ''}>${l}</option>`).join('')}</select>
+      ${hist.range === 'day' ? `<input type="date" id="hday" value="${esc(hist.day)}" max="${new Date().toISOString().slice(0, 10)}" aria-label="US day">` : ''}
+      <label><input type="checkbox" id="hall"${hist.all ? ' checked' : ''}> Every warning, not just the major ones</label>
+    </div>
+    ${hist.range === 'day' ? `<p class="hidden-note">A US storm day: about 6am to 6am Central.</p>` : ''}
+    ${hist.failed ? `<p class="later">Couldn't reach the warning archive, so this only shows what this browser logged itself.</p>` : ''}
+    ${!hist.list ? `<p class="later">Loading past warnings…</p>` : !rows.length ? `<p class="later">${hist.all ? 'No warnings in that time.' : 'No major warnings in that time. Tick the box to see the ordinary ones.'}</p>` : `
+      <p class="hsum"><b>${rows.length} ${hist.all ? '' : 'major '}${rows.length === 1 ? 'warning' : 'warnings'}</b>: ${esc(say)}</p>
+      ${busy.length ? `<p class="hsum">Busiest markets: ${busy.map(([id, n]) => `<button type="button" class="mlink" data-market="${esc(id)}">${esc(displayName(markets.get(id)?.name || id))}</button> (${n})`).join(', ')}</p>` : ''}
+      <ul class="hlist">${rows.slice(0, MAX).map((r, i) => {
+        const m = markets.get(r.mkts[0]);
+        return `<li><button type="button" data-h="${i}" aria-current="${i === hist.pick}"><span class="bar" style="background:${r.color}"></span><span><span class="nm">${esc(r.event.replace(/ Warning$/, '').replace('Severe Thunderstorm', 'Severe storm'))}: ${esc(r.place || displayName(m?.name || ''))}</span>
+          <span class="ev">${esc([displayName(m?.name || '') + (r.mkts.length > 1 ? ` +${r.mkts.length - 1}` : ''), ...r.tags].filter(Boolean).join(' · '))}</span>
+          <span class="ev">${esc(marketTime(new Date(r.start).toISOString(), m?.tz || 'America/Chicago'))}, ${esc(sydDayFmt.format(new Date(r.start)))} Sydney</span></span></button></li>`;
+      }).join('')}</ul>${rows.length > MAX ? `<p class="later">${rows.length - MAX} older ones aren't listed, but they are drawn on the map.</p>` : ''}`}
+    <p class="hidden-note" style="margin-top:14px">Polygon warnings come from Iowa State University's archive. Blizzard, ice storm and hurricane warnings are only kept from when this browser had the map open.</p>`;
+  $('panel').scrollTop = top;
+}
+function paintHistory(){
+  const on = selected === 'hist';
+  $('hst').setAttribute('aria-pressed', on);
+  const rows = on ? histShown().map((r, i) => ({r, i})).filter(x => x.r.geometry).reverse() : [];
+  gHist.selectAll('path').data(rows).join('path').attr('class', d => 'hpoly' + (d.i === hist.pick ? ' on' : ''))
+    .attr('d', d => polyPath(d.r.geometry)).style('fill', d => d.r.color).style('stroke', d => d.r.color)
+    .on('click', (e, d) => { e.stopPropagation(); pickHistory(d.i, false); });
+  gHist.selectAll('path.on').raise();
+}
+function pickHistory(i, zoomTo){
+  const r = histShown()[i];
+  if (!r) return;
+  if (!r.geometry){ if (r.mkts[0]) select(r.mkts[0], true); return; }
+  hist.pick = i; renderHistory(); paintHistory();
+  if (zoomTo) zoomToGeom(r.geometry);
+  else $('pbody').querySelector(`[data-h="${i}"]`)?.scrollIntoView({block: 'nearest'});
+}
+$('hst').addEventListener('click', () => {
+  if (selected === 'hist'){ closePanel(); return; }
+  selected = 'hist'; pickedCounty = null;
+  $('panel').classList.add('open'); $('panel').scrollTop = 0;
+  paint(); loadHistory();
+});
+$('pbody').addEventListener('click', e => { const b = e.target.closest('button[data-h]'); if (b) pickHistory(+b.dataset.h, true); });
+$('pbody').addEventListener('change', e => {
+  if (e.target.id === 'hrange'){
+    hist.range = e.target.value;
+    if (hist.range === 'day' && !hist.day) hist.day = new Date(Date.now() - 36 * 36e5).toISOString().slice(0, 10);
+    loadHistory();
+  } else if (e.target.id === 'hday'){ if (e.target.value){ hist.day = e.target.value; loadHistory(); } }
+  else if (e.target.id === 'hall'){ hist.all = e.target.checked; hist.pick = -1; renderHistory(); paintHistory(); }
+});
+
 /* ---------- Wiring ---------- */
 $('mlist').addEventListener('click', e => { const b = e.target.closest('button[data-id]'); if (b){ pickedCounty = null; select(b.dataset.id, true); } });
 $('close').addEventListener('click', closePanel);
@@ -2049,7 +2377,7 @@ $('zreset').addEventListener('click', () => svg.transition().call(zoom.transform
   // Every minute while a tornado, emergency or destructive storm is active; every two minutes otherwise
   (function tick(){
     const busy = [...alertsByMarket.values()].some(l => l.some(a => /^Tornado (Warning|Emergency)|Emergency$/.test(a.cls.event) || a.cls.tags.includes('Destructive')));
-    setTimeout(async () => { await loadAlerts(); tick(); }, busy ? 60000 : REFRESH_MS);
+    setTimeout(async () => { await loadAlerts(); tick(); }, busy || alertsOn ? 60000 : REFRESH_MS);
   })();
   townsReady.then(() => loadAlerts());
   loadReports(); setInterval(loadReports, 120000);
