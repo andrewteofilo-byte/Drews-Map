@@ -1,0 +1,24 @@
+name: Racing NSW reach test
+on:
+  push:
+    branches: [racing-nsw-test]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: One request to each page
+        run: |
+          for u in "https://mdata.racingnsw.com.au/robots.txt" \
+                   "https://mdata.racingnsw.com.au/FreeFields/Scratchings.aspx?Key=2026Dec26%2CNSW%2CRoyal%20Randwick" \
+                   "https://mdata.racingnsw.com.au/FreeFields/Results.aspx?Key=2026Dec24%2CNSW%2CWagga"; do
+            code=$(curl -sS -m 30 -o page.txt -w '%{http_code}' "$u" || true)
+            echo "RESULT code=$code bytes=$(wc -c < page.txt) url=$u"
+            case "$u" in
+              *robots*) head -c 600 page.txt ;;
+              *) echo "RATING $(grep -oiE '(Heavy|Soft|Good|Firm) ?[0-9]+' page.txt | sort | uniq -c | head -3 | tr '\n' ';')" ;;
+            esac
+            sleep 3
+          done
