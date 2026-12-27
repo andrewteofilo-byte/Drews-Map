@@ -153,7 +153,7 @@ pre.mdtext{white-space:pre-wrap;font-size:12.5px;line-height:1.4;background:var(
 /* Most popular */
 .pop{display:grid;grid-template-columns:auto 1fr;gap:10px 14px;margin:0 0 6px;font-size:14px}
 .pop dt{color:var(--muted);padding-top:1px}
-.pop dd{margin:0}
+.pop dd{margin:0;grid-column:2}
 .pop b{font:600 16px/1.2 var(--cond)}
 .pop p{margin:3px 0 0}
 .pop .src,.pop .none{font-size:13px;color:var(--muted)}
@@ -1910,9 +1910,13 @@ function popularHTML(name){
   if (!popular) return '';
   const tv = popular.tv?.[name], yt = popular.youtube?.[name];
   const from = (text, url) => safeUrl(url) ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(text)}</a>` : esc(text);
+  const entry = e => `<b>${esc(e.call)}</b>${e.kind === 'own' ? ' <span class="claim">own claim</span>' : ''}<p>${esc(e.text)}</p><p class="src">${esc(e.when[0].toUpperCase() + e.when.slice(1))}. ${from(e.src, e.url)}</p>`;
+  const poll = popular.poll?.[name], ind = popular.industry?.[name];
   return `<h3>Most popular</h3><dl class="pop">
-    <dt>On TV</dt><dd>${tv ? `<b>${esc(tv.call)}</b>${tv.kind === 'own' ? ' <span class="claim">own claim</span>' : ''}<p>${esc(tv.text)}</p><p class="src">${esc(tv.when[0].toUpperCase() + tv.when.slice(1))}. ${from(tv.src, tv.url)}</p>` : '<span class="none">No public ratings found</span>'}</dd>
-    <dt>YouTube</dt><dd>${yt ? `<b>${esc(yt)}</b><p class="src">Most views gained, ${esc(popular.youtube_month)}. ${from('PiZetta Media estimate', popular.youtube_source)}</p>` : '<span class="none">Not enough views to rank</span>'}</dd></dl>`;
+    <dt>On TV</dt><dd>${tv ? entry(tv) : '<span class="none">No public ratings found</span>'}</dd>
+    ${poll ? `<dt>Reader poll</dt><dd>${entry(poll)}</dd>` : ''}
+    <dt>YouTube</dt><dd>${yt ? `<b>${esc(yt)}</b><p class="src">Most views gained, ${esc(popular.youtube_month)}. ${from('PiZetta Media estimate', popular.youtube_source)}</p>` : '<span class="none">Not enough views to rank</span>'}</dd>
+    ${ind ? `<dt>Industry</dt>${ind.map(e => `<dd>${entry(e)}</dd>`).join('')}` : ''}</dl>`;
 }
 
 /* ---------- Newscast schedule ---------- */

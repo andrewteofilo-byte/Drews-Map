@@ -1,5 +1,5 @@
 {
- "_about": "Who is watched most in each market. tv = published ratings or claims, each with its source (kind press = reported by someone else; own = the station or its owner says so). youtube = the station whose YouTube channel gained the most views that month among those tracked by PiZetta Media. YouTube views are not TV ratings.",
+ "_about": "Who is watched most in each market. tv = published ratings or claims, each with its source (kind press = reported by someone else; own = the station or its owner says so). youtube = the station whose YouTube channel gained the most views that month among those tracked by PiZetta Media. YouTube views are not TV ratings. poll = reader votes. industry = awards and votes by people in broadcasting.",
  "youtube_month": "November 2026",
  "youtube_source": "https://pizettanewstracker.com/monthly-dma-leaders",
  "tv": {
@@ -91,6 +91,388 @@
    "src": "An old Nexstar page, since taken down",
    "url": ""
   }
+ },
+ "poll": {
+  "Nashville": {
+   "call": "WTVF",
+   "when": "2026",
+   "text": "Voted best TV news station.",
+   "src": "Nashville Scene readers",
+   "url": "https://www.nashvillescene.com/bon/2026/media-and-politics/readers-poll/"
+  },
+  "Greensboro-Winston-Salem": {
+   "call": "WXII",
+   "when": "2026",
+   "text": "Voted best local TV news. WGHP came second and WXLV third.",
+   "src": "YES! Weekly readers",
+   "url": "https://www.yesweekly.com/business/the-triads-best-2026/article_cac86966-505a-4cac-88a7-e3244ebe15cf.html"
+  },
+  "Harrisburg-Lancaster-York": {
+   "call": "WGAL",
+   "when": "2026",
+   "text": "Voted best TV station. It also won in 2025, 2024 and 2023.",
+   "src": "Harrisburg Magazine readers",
+   "url": "https://simplythebestharrisburg.com/places/wgal-news-8/"
+  },
+  "Cleveland-Akron": {
+   "call": "WJW",
+   "when": "2026",
+   "text": "Voted best local TV newscast. WKYC came second. WJW also won in 2025.",
+   "src": "Cleveland Scene readers",
+   "url": "https://community.clevescene.com/best-of/2026/people-and-places/best-local-tv-newscast-47906717"
+  },
+  "Reno": {
+   "call": "KOLO",
+   "when": "2026",
+   "text": "Voted best local TV news.",
+   "src": "Reno News & Review readers",
+   "url": "https://renonr.com/2026/10/15/the-best-in-local-culture-heres-what-rnr-readers-deemed-top-notch/"
+  },
+  "Charleston, SC": {
+   "call": "WCSC",
+   "when": "2026",
+   "text": "Voted best local TV station. WCBD was runner-up.",
+   "src": "Charleston City Paper",
+   "url": "https://charlestoncitypaper.com/2026/05/14/meet-the-best-of-charleston-2026/"
+  },
+  "Lexington": {
+   "call": "WDKY",
+   "when": "2026",
+   "text": "Voted best local TV station. WLEX came second and WKYT third.",
+   "src": "Best of Lex, reader vote",
+   "url": "https://smileypete.com/community/2026-best-of-lex-community-media/"
+  },
+  "Salt Lake City": {
+   "call": "KSTU",
+   "when": "2026",
+   "text": "Named best TV news station.",
+   "src": "City Weekly, Best of Utah",
+   "url": "https://www.cityweekly.net/best-of-utah/best-of-utah-2026-e8eb7452"
+  },
+  "Minot-Bismarck-Dickinson": {
+   "call": "BEK TV",
+   "when": "2026",
+   "text": "Says it was voted best local TV station for the sixth year running.",
+   "src": "BEK TV",
+   "url": "https://www.bek.coop/beacon/posts/2026-10/best-of-the-best-wins/",
+   "kind": "own"
+  },
+  "La Crosse-Eau Claire": {
+   "call": "WEAU",
+   "when": "2026",
+   "text": "Its anchors took first and second for best TV news anchor. The poll has no best station question.",
+   "src": "Volume One readers",
+   "url": "https://volumeone.org/bestof/563/categories/202487-media-info"
+  },
+  "Medford-Klamath Falls": {
+   "call": "KDRV",
+   "when": "2025",
+   "text": "Ashland readers voted it best local TV news. KTVL was close behind.",
+   "src": "Sneak Preview readers",
+   "url": "https://sneakpre.com/best-of_cat/best-of-ashland/"
+  },
+  "Savannah": {
+   "call": "WTOC",
+   "when": "2025",
+   "text": "Voted best local TV station.",
+   "src": "Connect Savannah, reported by WTOC",
+   "url": "https://www.wtoc.com/2025/05/23/wtoc-sweeps-connect-savannah-awards-including-best-local-tv-station/"
+  },
+  "Louisville": {
+   "call": "WDRB",
+   "when": "2024",
+   "text": "Voted best local TV station. WAVE came second and WLKY third.",
+   "src": "LEO Weekly readers",
+   "url": "https://community.leoweekly.com/best-of/2024/media/best-local-tv-station-16939177"
+  }
+ },
+ "industry": {
+  "Portland, OR": [
+   {
+    "call": "KGW",
+    "when": "2026",
+    "text": "Regional Murrow Award for overall excellence.",
+    "src": "RTDNA",
+    "url": "https://www.rtdna.org/2026-regional-edward-r-murrow-award-winners"
+   }
+  ],
+  "Spokane": [
+   {
+    "call": "KXLY",
+    "when": "2026",
+    "text": "Regional Murrow Award for overall excellence.",
+    "src": "RTDNA",
+    "url": "https://www.rtdna.org/2026-regional-edward-r-murrow-award-winners"
+   }
+  ],
+  "Sacramento-Stockton-Modesto": [
+   {
+    "call": "KCRA",
+    "when": "2026",
+    "text": "Regional Murrow Award for overall excellence.",
+    "src": "RTDNA",
+    "url": "https://www.rtdna.org/2026-regional-edward-r-murrow-award-winners"
+   }
+  ],
+  "Honolulu": [
+   {
+    "call": "KHON",
+    "when": "2026",
+    "text": "Regional Murrow Award for overall excellence.",
+    "src": "RTDNA",
+    "url": "https://www.rtdna.org/2026-regional-edward-r-murrow-award-winners"
+   }
+  ],
+  "Albuquerque-Santa Fe": [
+   {
+    "call": "KOAT",
+    "when": "2026",
+    "text": "Regional Murrow Award for overall excellence.",
+    "src": "RTDNA",
+    "url": "https://www.rtdna.org/2026-regional-edward-r-murrow-award-winners"
+   }
+  ],
+  "Milwaukee": [
+   {
+    "call": "WTMJ",
+    "when": "2026",
+    "text": "Regional Murrow Award for overall excellence.",
+    "src": "RTDNA",
+    "url": "https://www.rtdna.org/2026-regional-edward-r-murrow-award-winners"
+   }
+  ],
+  "Madison": [
+   {
+    "call": "WISC",
+    "when": "2026",
+    "text": "Regional Murrow Award for overall excellence.",
+    "src": "RTDNA",
+    "url": "https://www.rtdna.org/2026-regional-edward-r-murrow-award-winners"
+   }
+  ],
+  "Kansas City": [
+   {
+    "call": "KSHB",
+    "when": "2026",
+    "text": "Regional Murrow Award for overall excellence.",
+    "src": "RTDNA",
+    "url": "https://www.rtdna.org/2026-regional-edward-r-murrow-award-winners"
+   }
+  ],
+  "Des Moines-Ames": [
+   {
+    "call": "KCCI",
+    "when": "2026",
+    "text": "Regional Murrow Award for overall excellence.",
+    "src": "RTDNA",
+    "url": "https://www.rtdna.org/2026-regional-edward-r-murrow-award-winners"
+   }
+  ],
+  "Austin": [
+   {
+    "call": "KXAN",
+    "when": "2026",
+    "text": "Regional Murrow Award for overall excellence.",
+    "src": "RTDNA",
+    "url": "https://www.rtdna.org/2026-regional-edward-r-murrow-award-winners"
+   },
+   {
+    "call": "KXAN",
+    "when": "2026",
+    "text": "Texas Television Station of the Year.",
+    "src": "KXAN",
+    "url": "https://www.kxan.com/news/local/texas-association-of-broadcasters-to-present-kxan-with-station-of-the-year-award/"
+   }
+  ],
+  "Tulsa": [
+   {
+    "call": "KOTV",
+    "when": "2026",
+    "text": "Regional Murrow Award for overall excellence.",
+    "src": "RTDNA",
+    "url": "https://www.rtdna.org/2026-regional-edward-r-murrow-award-winners"
+   }
+  ],
+  "Chicago": [
+   {
+    "call": "WBBM",
+    "when": "2026",
+    "text": "Regional Murrow Award for overall excellence.",
+    "src": "RTDNA",
+    "url": "https://www.rtdna.org/2026-regional-edward-r-murrow-award-winners"
+   }
+  ],
+  "South Bend-Elkhart": [
+   {
+    "call": "WBND",
+    "when": "2026",
+    "text": "Regional Murrow Award for overall excellence.",
+    "src": "RTDNA",
+    "url": "https://www.rtdna.org/2026-regional-edward-r-murrow-award-winners"
+   }
+  ],
+  "Raleigh-Durham": [
+   {
+    "call": "WRAL",
+    "when": "2026",
+    "text": "Regional Murrow Award for overall excellence.",
+    "src": "RTDNA",
+    "url": "https://www.rtdna.org/2026-regional-edward-r-murrow-award-winners"
+   }
+  ],
+  "Charleston, SC": [
+   {
+    "call": "WCSC",
+    "when": "2026",
+    "text": "Regional Murrow Award for overall excellence.",
+    "src": "RTDNA",
+    "url": "https://www.rtdna.org/2026-regional-edward-r-murrow-award-winners"
+   }
+  ],
+  "New Orleans": [
+   {
+    "call": "WDSU",
+    "when": "2026",
+    "text": "Regional Murrow Award for overall excellence.",
+    "src": "RTDNA",
+    "url": "https://www.rtdna.org/2026-regional-edward-r-murrow-award-winners"
+   }
+  ],
+  "Boston": [
+   {
+    "call": "WCVB",
+    "when": "2026",
+    "text": "Regional Murrow Award for overall excellence.",
+    "src": "RTDNA",
+    "url": "https://www.rtdna.org/2026-regional-edward-r-murrow-award-winners"
+   }
+  ],
+  "Providence-New Bedford": [
+   {
+    "call": "WJAR",
+    "when": "2026",
+    "text": "Regional Murrow Award for overall excellence.",
+    "src": "RTDNA",
+    "url": "https://www.rtdna.org/2026-regional-edward-r-murrow-award-winners"
+   }
+  ],
+  "Pittsburgh": [
+   {
+    "call": "KDKA",
+    "when": "2026",
+    "text": "Regional Murrow Award for overall excellence.",
+    "src": "RTDNA",
+    "url": "https://www.rtdna.org/2026-regional-edward-r-murrow-award-winners"
+   }
+  ],
+  "Baltimore": [
+   {
+    "call": "WBAL",
+    "when": "2026",
+    "text": "Regional Murrow Award for overall excellence.",
+    "src": "RTDNA",
+    "url": "https://www.rtdna.org/2026-regional-edward-r-murrow-award-winners"
+   }
+  ],
+  "Roanoke-Lynchburg": [
+   {
+    "call": "WDBJ",
+    "when": "2026",
+    "text": "Regional Murrow Award for overall excellence.",
+    "src": "RTDNA",
+    "url": "https://www.rtdna.org/2026-regional-edward-r-murrow-award-winners"
+   }
+  ],
+  "Atlanta": [
+   {
+    "call": "WANF",
+    "when": "2026",
+    "text": "Regional Murrow Award for overall excellence.",
+    "src": "RTDNA",
+    "url": "https://www.rtdna.org/2026-regional-edward-r-murrow-award-winners"
+   }
+  ],
+  "Augusta-Aiken": [
+   {
+    "call": "WRDW",
+    "when": "2026",
+    "text": "Regional Murrow Award for overall excellence.",
+    "src": "RTDNA",
+    "url": "https://www.rtdna.org/2026-regional-edward-r-murrow-award-winners"
+   }
+  ],
+  "WICHITA FALLS-LAWTON": [
+   {
+    "call": "KFDX",
+    "when": "2026",
+    "text": "Won 12 Texas Broadcast News Awards, more than any other small-market station.",
+    "src": "Texas Association of Broadcasters",
+    "url": "https://www.tab.org/public/upload/files/misc/tbna-winners-2026.pdf"
+   }
+  ],
+  "Sherman-Ada": [
+   {
+    "call": "KXII",
+    "when": "2026",
+    "text": "Top small-market station at the Texas Broadcast News Awards.",
+    "src": "Texas Association of Broadcasters",
+    "url": "https://www.tab.org/public/upload/files/misc/tbna-winners-2026.pdf"
+   }
+  ],
+  "Waco-Temple-Bryan": [
+   {
+    "call": "KWKT",
+    "when": "2026",
+    "text": "Top medium-market station at the Texas Broadcast News Awards.",
+    "src": "Texas Association of Broadcasters",
+    "url": "https://www.tab.org/public/upload/files/misc/tbna-winners-2026.pdf"
+   }
+  ],
+  "San Antonio": [
+   {
+    "call": "KENS",
+    "when": "2026",
+    "text": "Top large-market station at the Texas Broadcast News Awards.",
+    "src": "Texas Association of Broadcasters",
+    "url": "https://www.tab.org/public/upload/files/misc/tbna-winners-2026.pdf"
+   }
+  ],
+  "Savannah": [
+   {
+    "call": "WTOC",
+    "when": "2026",
+    "text": "Georgia small-market TV Station of the Year.",
+    "src": "WTOC",
+    "url": "https://www.wtoc.com/2026/09/27/wtoc-named-station-year-2026-georgia-association-broadcasters-awards/"
+   }
+  ],
+  "Nashville": [
+   {
+    "call": "WSMV",
+    "when": "2026",
+    "text": "Tennessee large-market TV Station of the Year.",
+    "src": "Tennessee Association of Broadcasters",
+    "url": "https://tabtn.org/wp-content/uploads/2026-TAB-Awards-WINNERS-1.pdf"
+   }
+  ],
+  "Chattanooga": [
+   {
+    "call": "WRCB",
+    "when": "2026",
+    "text": "Tennessee small-market TV Station of the Year.",
+    "src": "Tennessee Association of Broadcasters",
+    "url": "https://tabtn.org/wp-content/uploads/2026-TAB-Awards-WINNERS-1.pdf"
+   }
+  ],
+  "Dallas-Ft. Worth": [
+   {
+    "call": "WFAA",
+    "when": "2026",
+    "text": "Most votes of any Texas station in a survey of more than 270 TV news staff.",
+    "src": "Houston Chronicle",
+    "url": "https://www.chron.com/news/houston-texas/article/best-texas-tv-news-stations-22464775.php"
+   }
+  ]
  },
  "youtube": {
   "New York": "WABC",
