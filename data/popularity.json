@@ -212,12 +212,12 @@
    "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
   },
   "Waco-Temple-Bryan": {
-   "call": "KWTX",
-   "when": "2019",
-   "text": "Rated first for overall audience, not news alone.",
+   "call": "KXXV",
+   "when": "2020",
+   "text": "Rated first for overall audience, not news alone. A year earlier, Comscore had KWTX first.",
    "kind": "old",
-   "src": "Gray annual report, citing Comscore",
-   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+   "src": "Scripps annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/832428/000083242821000019/ssp-20201231.htm"
   },
   "Paducah-Cape Girardeau-Harrisburg": {
    "call": "KFVS",
@@ -634,6 +634,520 @@
    "kind": "old",
    "src": "Gray annual report, citing Comscore",
    "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Nashville": {
+   "call": "WTVF",
+   "when": "2020",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Scripps annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/832428/000083242821000019/ssp-20201231.htm"
+  },
+  "West Palm Beach-Ft. Pierce": {
+   "call": "WPTV",
+   "when": "2020",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Scripps annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/832428/000083242821000019/ssp-20201231.htm"
+  },
+  "Richmond-Petersburg": {
+   "call": "WTVR",
+   "when": "2020",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Scripps annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/832428/000083242821000019/ssp-20201231.htm"
+  },
+  "Santa Barbara-San Luis Obispo": {
+   "call": "KSBY",
+   "when": "2020",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Scripps annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/832428/000083242821000019/ssp-20201231.htm"
+  },
+  "Missoula": {
+   "call": "KPAX",
+   "when": "2020",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Scripps annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/832428/000083242821000019/ssp-20201231.htm"
+  },
+  "Billings": {
+   "call": "KTVQ",
+   "when": "2020",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Scripps annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/832428/000083242821000019/ssp-20201231.htm"
+  },
+  "Butte-Bozeman": {
+   "call": "KXLF",
+   "when": "2020",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Scripps annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/832428/000083242821000019/ssp-20201231.htm"
+  },
+  "Great Falls": {
+   "call": "KRTV",
+   "when": "2020",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Scripps annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/832428/000083242821000019/ssp-20201231.htm"
+  },
+  "Grand Rapids-Kalamazoo": {
+   "call": "WOOD",
+   "when": "2014",
+   "text": "Rated first for overall audience, not news alone. WWMT was first in the November count.",
+   "kind": "old",
+   "src": "Media General annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/0000216539/000143774915003841/meg20150227_10k.htm"
+  },
+  "Austin": {
+   "call": "KXAN",
+   "when": "2014",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Media General annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/0000216539/000143774915003841/meg20150227_10k.htm"
+  },
+  "Norfolk-Portsmouth-Newport News": {
+   "call": "WAVY",
+   "when": "2014",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Media General annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/0000216539/000143774915003841/meg20150227_10k.htm"
+  },
+  "Mobile-Pensacola": {
+   "call": "WKRG",
+   "when": "2014",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Media General annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/0000216539/000143774915003841/meg20150227_10k.htm"
+  },
+  "Myrtle Beach-Florence": {
+   "call": "WBTW",
+   "when": "2014",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Media General annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/0000216539/000143774915003841/meg20150227_10k.htm"
+  },
+  "Ft. Wayne": {
+   "call": "WANE",
+   "when": "2014",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Media General annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/0000216539/000143774915003841/meg20150227_10k.htm"
+  },
+  "Sioux Falls-Mitchell": {
+   "call": "KELO",
+   "when": "2014",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Media General annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/0000216539/000143774915003841/meg20150227_10k.htm"
+  },
+  "Springfield-Holyoke": {
+   "call": "WWLP",
+   "when": "2014",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Media General annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/0000216539/000143774915003841/meg20150227_10k.htm"
+  },
+  "Lafayette, LA": {
+   "call": "KLFY",
+   "when": "2014",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Media General annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/0000216539/000143774915003841/meg20150227_10k.htm"
+  },
+  "Terre Haute": {
+   "call": "WTHI",
+   "when": "2014",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Media General annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/0000216539/000143774915003841/meg20150227_10k.htm"
+  },
+  "Lafayette, IN": {
+   "call": "WLFI",
+   "when": "2014",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Media General annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/0000216539/000143774915003841/meg20150227_10k.htm"
+  },
+  "Salt Lake City": {
+   "call": "KUTV",
+   "when": "November 2014",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Sinclair annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/912752/000110465915015845/a15-1128_110k.htm"
+  },
+  "Cincinnati": {
+   "call": "WKRC",
+   "when": "November 2014",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Sinclair annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/912752/000110465915015845/a15-1128_110k.htm"
+  },
+  "Providence-New Bedford": {
+   "call": "WJAR",
+   "when": "November 2014",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Sinclair annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/912752/000110465915015845/a15-1128_110k.htm"
+  },
+  "Albany-Schenectady-Troy": {
+   "call": "WRGB",
+   "when": "November 2014",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Sinclair annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/912752/000110465915015845/a15-1128_110k.htm"
+  },
+  "Chattanooga": {
+   "call": "WTVC",
+   "when": "November 2014",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Sinclair annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/912752/000110465915015845/a15-1128_110k.htm"
+  },
+  "Johnstown-Altoona-State College": {
+   "call": "WJAC",
+   "when": "November 2014",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Sinclair annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/912752/000110465915015845/a15-1128_110k.htm"
+  },
+  "Eugene": {
+   "call": "KVAL",
+   "when": "November 2014",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Sinclair annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/912752/000110465915015845/a15-1128_110k.htm"
+  },
+  "Columbia-Jefferson City": {
+   "call": "KRCG",
+   "when": "November 2014",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Sinclair annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/912752/000110465915015845/a15-1128_110k.htm"
+  },
+  "Beaumont-Port Arthur": {
+   "call": "KFDM",
+   "when": "November 2014",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Sinclair annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/912752/000110465915015845/a15-1128_110k.htm"
+  },
+  "Wheeling-Steubenville": {
+   "call": "WTOV",
+   "when": "November 2014",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Sinclair annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/912752/000110465915015845/a15-1128_110k.htm"
+  },
+  "Ottumwa-Kirksville": {
+   "call": "KTVO",
+   "when": "November 2014",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Sinclair annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/912752/000110465915015845/a15-1128_110k.htm"
+  },
+  "San Antonio": {
+   "call": "KSAT",
+   "when": "2021",
+   "text": "Says it ranked first for 6am, 6pm and late news with ages 25 to 54.",
+   "kind": "own",
+   "src": "Graham Holdings annual report",
+   "url": "https://www.ghco.com/static-files/4bc2a73b-296a-4e87-888a-b486c0cdd237"
+  },
+  "Jacksonville": {
+   "call": "WJXT",
+   "when": "2021",
+   "text": "Says it ranked first for 6am, 6pm and late news with ages 25 to 54.",
+   "kind": "own",
+   "src": "Graham Holdings annual report",
+   "url": "https://www.ghco.com/static-files/4bc2a73b-296a-4e87-888a-b486c0cdd237"
+  },
+  "Milwaukee": {
+   "call": "WISN",
+   "when": "November 2024",
+   "text": "Says it had the top four weekday newscasts.",
+   "kind": "own",
+   "src": "WISN, citing Nielsen",
+   "url": "https://urbanmilwaukee.com/pressrelease/wisn-12-is-southeastern-wisconsins-local-news-leader-for-the-sixth-consecutive-november-sweeps/"
+  },
+  "Des Moines-Ames": {
+   "call": "KCCI",
+   "when": "May 2025",
+   "text": "First with ages 25 to 54 from 4:30am to 7am, and at 5pm and 6pm.",
+   "kind": "press",
+   "src": "Adweek",
+   "url": "https://www.adweek.com/tvspy/kcci-in-des-moines-tops-ratings-in-key-marketing-demo/"
+  }
+ },
+ "second": {
+  "Detroit": {
+   "call": "WXYZ",
+   "when": "2020",
+   "src": "Scripps annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/832428/000083242821000019/ssp-20201231.htm"
+  },
+  "Cleveland-Akron": {
+   "call": "WEWS",
+   "when": "2020",
+   "src": "Scripps annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/832428/000083242821000019/ssp-20201231.htm"
+  },
+  "Corpus Christi": {
+   "call": "KRIS",
+   "when": "2020",
+   "src": "Scripps annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/832428/000083242821000019/ssp-20201231.htm"
+  },
+  "Helena": {
+   "call": "KTVH",
+   "when": "2020",
+   "src": "Scripps annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/832428/000083242821000019/ssp-20201231.htm"
+  },
+  "Louisville": {
+   "call": "WAVE",
+   "when": "2019",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Memphis": {
+   "call": "WMC",
+   "when": "2019",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Knoxville": {
+   "call": "WVLT",
+   "when": "2019",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Omaha": {
+   "call": "WOWT",
+   "when": "2019",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Flint-Saginaw-Bay City": {
+   "call": "WJRT",
+   "when": "2019",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Huntsville-Decatur": {
+   "call": "WAFF",
+   "when": "2019",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Shreveport": {
+   "call": "KSLA",
+   "when": "2019",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "South Bend-Elkhart": {
+   "call": "WNDU",
+   "when": "2019",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Reno": {
+   "call": "KOLO",
+   "when": "2019",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Augusta-Aiken": {
+   "call": "WRDW",
+   "when": "2019",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Lansing": {
+   "call": "WILX",
+   "when": "2019",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "La Crosse-Eau Claire": {
+   "call": "WEAU",
+   "when": "2019",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Wausau-Rhinelander": {
+   "call": "WSAW",
+   "when": "2019",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Clarksburg-Weston": {
+   "call": "WDTV",
+   "when": "2019",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Laredo": {
+   "call": "KGNS",
+   "when": "2019",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Tampa-St. Petersburg": {
+   "call": "WFLA",
+   "when": "2014",
+   "src": "Media General annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/0000216539/000143774915003841/meg20150227_10k.htm"
+  },
+  "Columbus, OH": {
+   "call": "WCMH",
+   "when": "2014",
+   "src": "Media General annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/0000216539/000143774915003841/meg20150227_10k.htm"
+  },
+  "Harrisburg-Lancaster-York": {
+   "call": "WHTM",
+   "when": "2014",
+   "src": "Media General annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/0000216539/000143774915003841/meg20150227_10k.htm"
+  },
+  "Albuquerque-Santa Fe": {
+   "call": "KRQE",
+   "when": "2014",
+   "src": "Media General annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/0000216539/000143774915003841/meg20150227_10k.htm"
+  },
+  "Dayton": {
+   "call": "WDTN",
+   "when": "2014",
+   "src": "Media General annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/0000216539/000143774915003841/meg20150227_10k.htm"
+  },
+  "Tri-Cities, TN-VA": {
+   "call": "WJHL",
+   "when": "2014",
+   "src": "Media General annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/0000216539/000143774915003841/meg20150227_10k.htm"
+  },
+  "Youngstown": {
+   "call": "WKBN",
+   "when": "2014",
+   "src": "Media General annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/0000216539/000143774915003841/meg20150227_10k.htm"
+  },
+  "Rochester-Mason City-Austin": {
+   "call": "KIMT",
+   "when": "2014",
+   "src": "Media General annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/0000216539/000143774915003841/meg20150227_10k.htm"
+  },
+  "Washington DC": {
+   "call": "WJLA",
+   "when": "November 2014",
+   "src": "Sinclair annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/912752/000110465915015845/a15-1128_110k.htm"
+  },
+  "Portland, OR": {
+   "call": "KATU",
+   "when": "November 2014",
+   "src": "Sinclair annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/912752/000110465915015845/a15-1128_110k.htm"
+  },
+  "Little Rock-Pine Bluff": {
+   "call": "KATV",
+   "when": "November 2014",
+   "src": "Sinclair annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/912752/000110465915015845/a15-1128_110k.htm"
+  },
+  "Tulsa": {
+   "call": "KTUL",
+   "when": "November 2014",
+   "src": "Sinclair annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/912752/000110465915015845/a15-1128_110k.htm"
+  },
+  "Portland-Auburn, ME": {
+   "call": "WGME",
+   "when": "November 2014",
+   "src": "Sinclair annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/912752/000110465915015845/a15-1128_110k.htm"
+  },
+  "Syracuse": {
+   "call": "WSTM",
+   "when": "November 2014",
+   "src": "Sinclair annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/912752/000110465915015845/a15-1128_110k.htm"
+  },
+  "El Paso": {
+   "call": "KDBC",
+   "when": "November 2014",
+   "src": "Sinclair annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/912752/000110465915015845/a15-1128_110k.htm"
+  },
+  "Boise": {
+   "call": "KBOI",
+   "when": "November 2014",
+   "src": "Sinclair annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/912752/000110465915015845/a15-1128_110k.htm"
+  },
+  "Traverse City-Cadillac": {
+   "call": "WPBN",
+   "when": "November 2014",
+   "src": "Sinclair annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/912752/000110465915015845/a15-1128_110k.htm"
+  },
+  "Macon": {
+   "call": "WGXA",
+   "when": "November 2014",
+   "src": "Sinclair annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/912752/000110465915015845/a15-1128_110k.htm"
+  },
+  "Bakersfield": {
+   "call": "KBAK",
+   "when": "November 2014",
+   "src": "Sinclair annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/912752/000110465915015845/a15-1128_110k.htm"
+  },
+  "Medford-Klamath Falls": {
+   "call": "KTVL",
+   "when": "November 2014",
+   "src": "Sinclair annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/912752/000110465915015845/a15-1128_110k.htm"
+  },
+  "Quincy-Hannibal-Keokuk": {
+   "call": "KHQA",
+   "when": "November 2014",
+   "src": "Sinclair annual report, citing Nielsen",
+   "url": "https://www.sec.gov/Archives/edgar/data/912752/000110465915015845/a15-1128_110k.htm"
   }
  },
  "poll": {
