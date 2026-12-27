@@ -159,6 +159,7 @@ pre.mdtext{white-space:pre-wrap;font-size:12.5px;line-height:1.4;background:var(
 .pop .src,.pop .none{font-size:13px;color:var(--muted)}
 .pop a{color:inherit}
 .pop .claim{font-size:12px;color:#f5c65b;border:1px solid currentColor;border-radius:999px;padding:1px 7px;margin-left:5px;white-space:nowrap}
+.pop .claim.old{color:var(--muted)}
 /* Newscast schedule */
 .schnow{font-size:13.5px;color:var(--muted);margin:-4px 0 6px}
 .sch{border-bottom:1px solid var(--panel-edge)}
@@ -1910,7 +1911,7 @@ function popularHTML(name){
   if (!popular) return '';
   const tv = popular.tv?.[name], yt = popular.youtube?.[name];
   const from = (text, url) => safeUrl(url) ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(text)}</a>` : esc(text);
-  const entry = e => `<b>${esc(e.call)}</b>${e.kind === 'own' ? ' <span class="claim">own claim</span>' : ''}<p>${esc(e.text)}</p><p class="src">${esc(e.when[0].toUpperCase() + e.when.slice(1))}. ${from(e.src, e.url)}</p>`;
+  const entry = e => `<b>${esc(e.call)}</b>${e.kind === 'own' ? ' <span class="claim">own claim</span>' : ''}${Number(e.when.slice(-4)) < 2024 ? ' <span class="claim old">older</span>' : ''}<p>${esc(e.text)}</p><p class="src">${esc(e.when[0].toUpperCase() + e.when.slice(1))}. ${from(e.src, e.url)}</p>`;
   const poll = popular.poll?.[name], ind = popular.industry?.[name];
   return `<h3>Most popular</h3><dl class="pop">
     <dt>On TV</dt><dd>${tv ? entry(tv) : '<span class="none">No public ratings found</span>'}</dd>

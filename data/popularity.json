@@ -78,18 +78,562 @@
   "WICHITA FALLS-LAWTON": {
    "call": "KFDX",
    "when": "no date given",
-   "text": "Its owner called it the area’s dominant local news station. No figures are published.",
+   "text": "Its owner called it the area’s dominant local news station. No figures are published. In 2019, Comscore had KSWO second overall.",
    "kind": "own",
    "src": "An old Nexstar page, since taken down",
    "url": ""
   },
   "Grand Junction-Montrose": {
-   "call": "KREX",
-   "when": "no date given",
-   "text": "Its owner called it the most watched. An old Nielsen report had KKCO ahead for evening news, so treat this one as open.",
+   "call": "KKCO",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone. KREX’s owner has also called KREX the most watched.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Sacramento-Stockton-Modesto": {
+   "call": "KCRA",
+   "when": "February 2026",
+   "text": "Says it led local news from early morning to 7pm.",
    "kind": "own",
-   "src": "An old Nexstar page, since taken down",
-   "url": ""
+   "src": "KCRA, citing Nielsen",
+   "url": "https://www.kcra.com/article/kcra-3-dominates-february-2026-sweeps-in-sacramento/70848239"
+  },
+  "Charlotte": {
+   "call": "WBTV",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Birmingham": {
+   "call": "WBRC",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "New Orleans": {
+   "call": "WVUE",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Lexington": {
+   "call": "WKYT",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Tucson": {
+   "call": "KOLD",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Honolulu": {
+   "call": "KGMB",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Green Bay-Appleton": {
+   "call": "WBAY",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Roanoke-Lynchburg": {
+   "call": "WDBJ",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Wichita-Hutchinson": {
+   "call": "KWCH",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Springfield, MO": {
+   "call": "KYTV",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Charleston-Huntington, WV": {
+   "call": "WSAZ",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Columbia, SC": {
+   "call": "WIS",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Toledo": {
+   "call": "WTVG",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Madison": {
+   "call": "WMTV",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Waco-Temple-Bryan": {
+   "call": "KWTX",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Paducah-Cape Girardeau-Harrisburg": {
+   "call": "KFVS",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Colorado Springs-Pueblo": {
+   "call": "KKTV",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Savannah": {
+   "call": "WTOC",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Cedar Rapids-Waterloo-Dubuque": {
+   "call": "KCRG",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Charleston, SC": {
+   "call": "WCSC",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Baton Rouge": {
+   "call": "WAFB",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Jackson, MS": {
+   "call": "WLBT",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Burlington-Plattsburgh": {
+   "call": "WCAX",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Greenville-New Bern-Washington": {
+   "call": "WITN",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Davenport-Rock Island-Moline": {
+   "call": "KWQC",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Evansville": {
+   "call": "WFIE",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Lincoln-Hastings-Kearney": {
+   "call": "KOLN",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Tallahassee-Thomasville": {
+   "call": "WCTV",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Tyler-Longview": {
+   "call": "KLTV",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Fargo-Valley City": {
+   "call": "KVLY",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Montgomery-Selma": {
+   "call": "WSFA",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Wilmington, NC": {
+   "call": "WECT",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Columbus, GA": {
+   "call": "WTVM",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Amarillo": {
+   "call": "KFDA",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Rockford": {
+   "call": "WIFR",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Monroe-El Dorado": {
+   "call": "KNOE",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Lubbock": {
+   "call": "KCBD",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Topeka": {
+   "call": "WIBW",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Odessa-Midland": {
+   "call": "KOSA",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Minot-Bismarck-Dickinson": {
+   "call": "KFYR",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Panama City": {
+   "call": "WJHG",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Anchorage": {
+   "call": "KTUU",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Albany, GA": {
+   "call": "WALB",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Biloxi-Gulfport": {
+   "call": "WLOX",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Gainesville": {
+   "call": "WCJB",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Sherman-Ada": {
+   "call": "KXII",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Bangor": {
+   "call": "WABI",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Hattiesburg-Laurel": {
+   "call": "WDAM",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Rapid City": {
+   "call": "KOTA",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Lake Charles": {
+   "call": "KPLC",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Dothan": {
+   "call": "WTVY",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Harrisonburg": {
+   "call": "WHSV",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Bowling Green": {
+   "call": "WBKO",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Alexandria, LA": {
+   "call": "KALB",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Marquette": {
+   "call": "WLUC",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Watertown": {
+   "call": "WWNY",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Charlottesville": {
+   "call": "WVIR",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Jonesboro": {
+   "call": "KAIT",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Meridian": {
+   "call": "WTOK",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Twin Falls": {
+   "call": "KMVT",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Parkersburg": {
+   "call": "WTAP",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Cheyenne-Scottsbluff": {
+   "call": "KGWN",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Mankato": {
+   "call": "KEYC",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Casper-Riverton": {
+   "call": "KCWY",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Fairbanks": {
+   "call": "KTVF",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "Presque Isle": {
+   "call": "WAGM",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
+  },
+  "North Platte": {
+   "call": "KNOP",
+   "when": "2019",
+   "text": "Rated first for overall audience, not news alone.",
+   "kind": "old",
+   "src": "Gray annual report, citing Comscore",
+   "url": "https://www.sec.gov/Archives/edgar/data/43196/000143774920003706/gtn20191231_10k.htm"
   }
  },
  "poll": {
@@ -184,6 +728,13 @@
    "text": "Voted best local TV station. WAVE came second and WLKY third.",
    "src": "LEO Weekly readers",
    "url": "https://community.leoweekly.com/best-of/2024/media/best-local-tv-station-16939177"
+  },
+  "Orlando-Daytona-Melbourne": {
+   "call": "WESH",
+   "when": "2022",
+   "text": "Voted best local evening news. WFTV came second and WKMG third.",
+   "src": "Orlando Weekly readers",
+   "url": "https://www.orlandoweekly.com/best-of/2022/local-notables/best-local-tv-news-reporter-32360202"
   }
  },
  "industry": {
@@ -212,6 +763,13 @@
     "text": "Regional Murrow Award for overall excellence.",
     "src": "RTDNA",
     "url": "https://www.rtdna.org/2026-regional-edward-r-murrow-award-winners"
+   },
+   {
+    "call": "KCRA",
+    "when": "2026",
+    "text": "Northern California Emmy for Overall Excellence.",
+    "src": "KCRA",
+    "url": "https://www.kcra.com/article/kcra-3-wins-emmys-overall-excellence-award/73504376"
    }
   ],
   "Honolulu": [
@@ -248,6 +806,13 @@
     "text": "Regional Murrow Award for overall excellence.",
     "src": "RTDNA",
     "url": "https://www.rtdna.org/2026-regional-edward-r-murrow-award-winners"
+   },
+   {
+    "call": "WMTV",
+    "when": "2026",
+    "text": "Wisconsin Station of the Year, second year running.",
+    "src": "WMTV",
+    "url": "https://www.wmtv15news.com/2026/05/04/wmtv-named-station-year-operation-year-wisconsin-broadcasters-association-awards-second-year-row/"
    }
   ],
   "Kansas City": [
@@ -257,6 +822,13 @@
     "text": "Regional Murrow Award for overall excellence.",
     "src": "RTDNA",
     "url": "https://www.rtdna.org/2026-regional-edward-r-murrow-award-winners"
+   },
+   {
+    "call": "KCTV",
+    "when": "2026",
+    "text": "Mid-America Emmy for Overall Excellence, and Station of the Year in both Missouri and Kansas.",
+    "src": "KCTV",
+    "url": "https://www.kctv5.com/2026/10/26/kctv5-wins-9-mid-america-emmy-awards-including-overall-excellence/"
    }
   ],
   "Des Moines-Ames": [
@@ -309,6 +881,13 @@
     "text": "Regional Murrow Award for overall excellence.",
     "src": "RTDNA",
     "url": "https://www.rtdna.org/2026-regional-edward-r-murrow-award-winners"
+   },
+   {
+    "call": "WNDU",
+    "when": "2026",
+    "text": "Indiana Station of the Year for its market size.",
+    "src": "Indiana Broadcasters Association",
+    "url": "https://indianabroadcasters.org/recognition/2026-spectrum-awards-winners/tv-market-2/"
    }
   ],
   "Raleigh-Durham": [
@@ -336,6 +915,13 @@
     "text": "Regional Murrow Award for overall excellence.",
     "src": "RTDNA",
     "url": "https://www.rtdna.org/2026-regional-edward-r-murrow-award-winners"
+   },
+   {
+    "call": "WVUE",
+    "when": "2026",
+    "text": "Suncoast Emmys for Overall Excellence and News Excellence.",
+    "src": "WVUE",
+    "url": "https://www.fox8live.com/2026/12/06/fox-8-wins-top-honors-suncoast-emmys-overall-excellence-news-excellence/"
    }
   ],
   "Boston": [
@@ -471,6 +1057,96 @@
     "text": "Most votes of any Texas station in a survey of more than 270 TV news staff.",
     "src": "Houston Chronicle",
     "url": "https://www.chron.com/news/houston-texas/article/best-texas-tv-news-stations-22464775.php"
+   }
+  ],
+  "Philadelphia": [
+   {
+    "call": "KYW",
+    "when": "2026",
+    "text": "Mid-Atlantic Emmy for Overall Excellence.",
+    "src": "NATAS Mid-Atlantic",
+    "url": "https://natasmid-atlantic.org/2026-mid-atlantic-regional-emmy-recipients/"
+   }
+  ],
+  "Phoenix": [
+   {
+    "call": "KTAZ",
+    "when": "2026",
+    "text": "Rocky Mountain Southwest Emmy for Overall Excellence.",
+    "src": "NBCUniversal Local",
+    "url": "https://nbcuniversalnewsgroup.com/nbculocal/2026/11/23/telemundo-and-nbc-owned-stations-across-texas-and-the-southwest-win-54-regional-emmy-awards/"
+   }
+  ],
+  "Paducah-Cape Girardeau-Harrisburg": [
+   {
+    "call": "KFVS",
+    "when": "2026",
+    "text": "Missouri medium-market TV Station of the Year.",
+    "src": "TVNewsCheck",
+    "url": "https://tvnewscheck.com/promotion/article/missouri-broadcasters-association-honors-hall-of-famers-stations-distinguished-broadcaster/"
+   }
+  ],
+  "Columbia-Jefferson City": [
+   {
+    "call": "KRCG",
+    "when": "2026",
+    "text": "Missouri small-market TV Station of the Year.",
+    "src": "TVNewsCheck",
+    "url": "https://tvnewscheck.com/promotion/article/missouri-broadcasters-association-honors-hall-of-famers-stations-distinguished-broadcaster/"
+   }
+  ],
+  "Wichita-Hutchinson": [
+   {
+    "call": "KAKE",
+    "when": "2026",
+    "text": "Kansas large-market Station of the Year.",
+    "src": "KAKE",
+    "url": "https://www.kake.com/home/kake-named-kab-2026-station-of-the-year/article_ae30e0ea-4dfc-4174-acc5-aa82063d601f.html"
+   }
+  ],
+  "Biloxi-Gulfport": [
+   {
+    "call": "WLOX",
+    "when": "2026",
+    "text": "Mississippi small-market TV Station of the Year.",
+    "src": "WLOX",
+    "url": "https://www.wlox.com/2026/04/12/wlox-named-station-year-wins-38-mississippi-association-broadcasters-awards/"
+   }
+  ],
+  "Grand Rapids-Kalamazoo": [
+   {
+    "call": "WOOD",
+    "when": "2026",
+    "text": "Michigan Station of the Year in its division.",
+    "src": "WOOD",
+    "url": "https://www.woodtv.com/about-us/wood-tv8-named-station-of-the-year/"
+   }
+  ],
+  "Billings": [
+   {
+    "call": "KTVQ",
+    "when": "2026",
+    "text": "Montana Television Station of the Year.",
+    "src": "KTVQ",
+    "url": "https://www.ktvq.com/news/local-news/ktvq-sweeps-2026-montana-broadcasters-association-awards"
+   }
+  ],
+  "Wausau-Rhinelander": [
+   {
+    "call": "WSAW",
+    "when": "2026",
+    "text": "Wisconsin small-market Station of the Year, eighth year running.",
+    "src": "WSAW",
+    "url": "https://www.wsaw.com/2026/05/04/wsaw-named-news-operation-station-year-wisconsin-broadcasters-association-awards/"
+   }
+  ],
+  "Portland-Auburn, ME": [
+   {
+    "call": "WMTW",
+    "when": "2026",
+    "text": "Maine Station of the Year.",
+    "src": "Maine Association of Broadcasters",
+    "url": "https://www.mab.org/wmtw-tv-wins-station-of-the-year-at-mab-awards/"
    }
   ]
  },
