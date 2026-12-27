@@ -1,7 +1,7 @@
 {
  "_about": "Station to Nielsen DMA mapping, as used by Drew's Secret 11.5.",
  "_generated": "2026-10-02",
- "_stations": 894,
+ "_stations": 895,
  "_markets": 210,
  "_fields": {
   "tier": "big4 = ABC/CBS/NBC/FOX slot in the DMA. ranks_with_big4 = non-Big-4 station verified to compete with them. has_newsroom = non-Big-4 station that runs a newsroom and can therefore be judged.",
@@ -3486,8 +3486,8 @@
   {
    "callsign": "WPLG",
    "base_callsign": "WPLG",
-   "network": "ABC",
-   "tier": "big4",
+   "network": "IND",
+   "tier": "ranks_with_big4",
    "dma": "Miami-Ft. Lauderdale",
    "dma_rank": 18,
    "tv_homes": "1.71M",
@@ -3529,6 +3529,22 @@
    "feed": {
     "url": "https://www.wsvn.com/",
     "note": "Sunbeam \u2014 7News"
+   }
+  },
+  {
+   "callsign": "WSVN-DT2",
+   "base_callsign": "WSVN",
+   "network": "ABC",
+   "tier": "big4",
+   "dma": "Miami-Ft. Lauderdale",
+   "dma_rank": 18,
+   "tv_homes": "1.71M",
+   "owner": "Sunbeam",
+   "newscasts": null,
+   "no_news_department": null,
+   "feed": {
+    "url": "https://www.wsvn.com/",
+    "note": "Sunbeam \u2014 ABC Miami, channel 7.2"
    }
   },
   {

@@ -812,11 +812,12 @@ async function loadStationList(){
       if (!marketInfo.has(name)) marketInfo.set(name, {rank: st.dma_rank ?? null, stations: [], sched: []});
       const mi = marketInfo.get(name);
       // The schedule keeps subchannels apart, since they can carry different newscasts
-      const own = String(st.callsign || call).toUpperCase(), more = extras.stations?.[call];
+      const own = String(st.callsign || call).toUpperCase(), more = extras.stations?.[own] || {};
       const twin = mi.sched.find(x => x.call === own);
       if (twin){ if (st.network && !twin.networks.includes(st.network)) twin.networks.push(st.network); }
       else mi.sched.push({call: own, networks: st.network ? [st.network] : [], tier: st.tier || '',
-        wins: st.newscasts || more?.n || null, kind: st.newscasts ? 'verified' : more ? more.k : 'none', src: more?.from || ''});
+        wins: more.w || st.newscasts || null, sat: more.a, sun: more.u, year: more.y, note: more.note || '', from: more.f || '',
+        kind: more.w ? (more.k || 'listed') : st.newscasts ? 'verified' : 'none'});
       let row = mi.stations.find(x => x.call === call);
       if (!row){ row = {call, networks: [], tier: st.tier || '', url: st.feed?.url || '', note: st.feed?.note || ''}; mi.stations.push(row); }
       if (st.network && !row.networks.includes(st.network)) row.networks.push(st.network);
@@ -1899,17 +1900,24 @@ function localNow(tz, at){
   const q = Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:tz,weekday:'short',hour:'numeric',minute:'numeric',hourCycle:'h23'}).formatToParts(at).map(x => [x.type, x.value]));
   return {dow: ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(q.weekday), t: +q.hour + q.minute / 60};
 }
-/* Weekday times come from the station file. Weekends follow the usual pattern, worked out the
-   way Drew's Secret does it: later morning show, no midday or afternoon news, 6pm and late news stay. */
+/* Weekends use the station's own Saturday and Sunday lists where there are any. The rest follow the
+   usual pattern, worked out the way Drew's Secret does it: later morning show, no midday or
+   afternoon news, 6pm and late news stay. */
+const weekendDay = dow => dow === 0 || dow === 6;
+const listFor = (st, dow) => dow === 6 ? st.sat : dow === 0 ? st.sun : st.wins;
+// True when the times for that day are worked out or old rather than listed for the station
+const guessed = (st, dow) => weekendDay(dow) ? !listFor(st, dow) || st.year < 2025 : st.kind === 'usual' || (st.kind === 'listed' && st.year < 2025);
 function windowsOn(st, dow, month){
-  if (!st.wins || (dow > 0 && dow < 6)) return st.wins || [];
+  const listed = listFor(st, dow);
+  if (listed || !st.wins || !weekendDay(dow)) return listed || [];
   const sun = dow === 0, out = [], w = st.wins;
   const am = w.find(x => x[0] < 9), eve = w.find(x => x[0] >= 17 && x[0] < 19), late = w.find(x => x[0] >= 21);
   if (am){ const a = sun ? (am[0] < 6 ? 7 : Math.max(am[0] + 1.5, 7)) : (am[0] < 6 ? 6 : Math.max(am[0] + 1, 6)); out.push([a, Math.min(a + 2, 10), 'MORNING']); }
   if (eve) out.push([18, 18.5, '6PM NEWS']);
-  if (late){ const nfl = sun && (month >= 8 || month === 0) && st.networks.some(n => /CBS|FOX|NBC/.test(n)); out.push([late[0], late[1], nfl ? 'LATE NEWS (football can delay it)' : 'LATE NEWS']); }
+  if (late){ out.push([late[0], late[1], 'LATE NEWS']); }
   return out;
 }
+const DAY_NAMES = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 const clockText = h => { const m = Math.round(h * 60) % 1440, H = Math.floor(m / 60); return `${H % 12 || 12}:${String(m % 60).padStart(2, '0')} ${H < 12 ? 'AM' : 'PM'}`; };
 const newsName = s => s.split(' ').map((w, i) => /^(FOX|KTLA|WGN|KCAL|KRON4|KSBI|WCCB|7NEWS|PIX11)$/.test(w) ? (w === 'FOX' ? 'Fox' : w)
   : /^\d/.test(w) || (i && /^(AT|IN|ON|AND|THE|NEWS)$/.test(w)) ? w.toLowerCase() : w === w.toUpperCase() ? w[0] + w.slice(1).toLowerCase() : w).join(' ');
@@ -1917,26 +1925,29 @@ function inWords(h){ const m = Math.max(1, Math.round(h * 60)); return m < 60 ? 
 function scheduleHTML(name){
   const mi = marketInfo.get(name), tz = marketZone[name];
   if (!mi || !tz || !mi.sched.length) return '';
-  const now = Date.now(), {dow, t} = localNow(tz, now), month = new Date(now).getMonth(), weekend = dow === 0 || dow === 6;
+  const now = Date.now(), {dow, t} = localNow(tz, now), month = new Date(now).getMonth();
   const syd = h => sydDayFmt.format(new Date(Math.round((now + (h - t) * 3600e3) / 60000) * 60000));
   const rank = st => (st.tier === 'big4' ? 0 : 10) + Math.min(...st.networks.map(n => NET_ORDER.indexOf(n)).filter(i => i >= 0), 9);
   const rows = [...mi.sched].sort((a, b) => rank(a) - rank(b) || a.call.localeCompare(b.call)).map(st => {
     const head = `<span class="st">${esc(st.call)} <span class="net">${esc(st.networks.map(n => NET_NAMES[n] || n).join('/'))}</span></span>`;
-    if (!st.wins || !st.wins.length) return `<div class="sch flat"><div class="row">${head}<span class="now">${st.wins ? 'No local news' : 'Times not known'}</span></div></div>`;
+    if (![st.wins, st.sat, st.sun].some(l => l && l.length)) return `<div class="sch flat"><div class="row">${head}<span class="now">${st.wins ? 'No local news' : 'Times not known'}</span></div></div>`;
     const wins = windowsOn(st, dow, month), on = wins.filter(w => t >= w[0] && t < w[1]);
     // Back-to-back newscasts count as one stretch on air
     let end = on.length ? Math.max(...on.map(w => w[1])) : 0;
     for (const w of wins) if (on.length && w[0] <= end && w[1] > end) end = w[1];
-    let next = wins.filter(w => w[0] > t).sort((a, b) => a[0] - b[0])[0], add = 0;
-    if (!next){ next = windowsOn(st, (dow + 1) % 7, month).slice().sort((a, b) => a[0] - b[0])[0]; add = 24; }
-    const about = weekend || st.kind === 'usual' ? 'Usually ' : '';
-    const status = on.length ? `<span class="now on">${about ? 'Usually on' : 'On'} air until ${clockText(end)}</span>`
-      : next ? `<span class="now">${about ? 'Usually next' : 'Next'} ${clockText(next[0])}${add ? ' tomorrow' : ''}, in ${inWords(next[0] + add - t)}</span>` : '<span class="now"></span>';
-    const from = st.kind === 'usual' ? "Usual hours for this kind of station. This station's own times aren't confirmed."
-      : weekend ? "Weekend times are the usual pattern, worked out from the station's weekday times."
-      : st.kind === 'listed' ? `Weekday times from ${st.src}.` : 'Weekday times, checked in 2026.';
+    let next = wins.filter(w => w[0] > t).sort((a, b) => a[0] - b[0])[0], ahead = 0;
+    while (!next && ahead < 7){ ahead++; next = windowsOn(st, (dow + ahead) % 7, month).slice().sort((a, b) => a[0] - b[0])[0]; }
+    const nextDay = (dow + ahead) % 7, when = !ahead ? '' : ahead === 1 ? ' tomorrow' : ` ${DAY_NAMES[nextDay]}`, wait = next ? next[0] + ahead * 24 - t : 0;
+    const status = on.length ? `<span class="now on">${guessed(st, dow) ? 'Usually on' : 'On'} air until ${clockText(end)}</span>`
+      : next ? `<span class="now">${guessed(st, nextDay) ? 'Usually next' : 'Next'} ${clockText(next[0])}${when}${wait < 36 ? `, in ${inWords(wait)}` : ''}</span>` : '<span class="now"></span>';
+    const wiki = st.year ? `From the Changing Newscasts Wiki, a fan-kept list. This market's page was last updated in ${st.year}${st.year < 2025 ? ', so check before relying on it' : ''}.` : '';
+    let from = listFor(st, dow) && st.kind === 'usual' && !weekendDay(dow) ? "Usual hours for this kind of station. This station's own times aren't confirmed."
+      : weekendDay(dow) ? (listFor(st, dow) ? wiki : "Weekend times are the usual pattern, worked out from the station's weekday times.")
+      : st.kind === 'listed' ? wiki || `Weekday times from ${st.from}.` : "Weekday times from Drew's Secret.";
+    if (st.note && !weekendDay(dow)) from += ' ' + st.note;
+    if (dow === 0 && (month >= 8 || month === 0) && wins.some(w => w[0] >= 21) && st.networks.some(n => /CBS|FOX|NBC/.test(n))) from += ' Football can push the late news back.';
     return `<details class="sch" data-call="${esc(st.call)}"><summary>${head}${status}</summary>
-      <table><thead><tr><th>Newscast</th><th>There</th><th>Sydney</th></tr></thead><tbody>${wins.map(w => `<tr class="${t >= w[0] && t < w[1] ? 'on' : t >= w[1] ? 'past' : ''}"><td>${esc(newsName(w[2]))}</td><td>${clockText(w[0])}</td><td>${esc(syd(w[0]))}</td></tr>`).join('')}</tbody></table>
+      ${wins.length ? `<table><thead><tr><th>Newscast</th><th>There</th><th>Sydney</th></tr></thead><tbody>${wins.map(w => `<tr class="${t >= w[0] && t < w[1] ? 'on' : t >= w[1] ? 'past' : ''}"><td>${esc(newsName(w[2]))}</td><td>${clockText(w[0])}</td><td>${esc(syd(w[0]))}</td></tr>`).join('')}</tbody></table>` : `<p class="schnow">No local news on ${DAY_NAMES[dow]}s.</p>`}
       <p class="src">${esc(from)}</p></details>`;
   }).join('');
   return `<h3>Newscast schedule</h3><p class="schnow">It's ${esc(marketTime(new Date(now).toISOString(), tz))} there. Tap a station for today's times.</p>${rows}`;
