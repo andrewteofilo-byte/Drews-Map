@@ -150,6 +150,15 @@ pre.mdtext{white-space:pre-wrap;font-size:12.5px;line-height:1.4;background:var(
 .watch{display:inline-block;background:transparent;border:1px solid var(--panel-edge);color:var(--text);border-radius:4px;padding:6px 10px;font:600 15px/1 var(--cond);text-decoration:none}
 .watch:hover{border-color:var(--text)}
 .watch .net{color:var(--muted);font-weight:500}
+/* Most popular */
+.pop{display:grid;grid-template-columns:auto 1fr;gap:10px 14px;margin:0 0 6px;font-size:14px}
+.pop dt{color:var(--muted);padding-top:1px}
+.pop dd{margin:0}
+.pop b{font:600 16px/1.2 var(--cond)}
+.pop p{margin:3px 0 0}
+.pop .src,.pop .none{font-size:13px;color:var(--muted)}
+.pop a{color:inherit}
+.pop .claim{font-size:12px;color:#f5c65b;border:1px solid currentColor;border-radius:999px;padding:1px 7px;margin-left:5px;white-space:nowrap}
 /* Newscast schedule */
 .schnow{font-size:13.5px;color:var(--muted);margin:-4px 0 6px}
 .sch{border-bottom:1px solid var(--panel-edge)}
@@ -368,6 +377,7 @@ const REFRESH_MS = 120000;
 const SYD        = 'Australia/Sydney';
 const STATIONS   = 'data/station-markets.json';
 const EXTRAS     = 'data/newscast-extras.json';   // time zones, and newscast times missing from the station file
+const POPULAR    = 'data/popularity.json';        // published ratings and YouTube leaders
 const TOWNS      = 'data/towns.json';             // US places down to the smallest with a population figure (GeoNames 1,000+, plus smaller towns from Census figures joined to kelvins/US-Cities-Database coordinates); neighbourhoods left out so cities aren't counted twice: [name, state, population, lat, lon, county FIPS]
 /* Outlooks shaded under the warnings: SPC severe (SPC's own files first, NOAA's map server copy as backup)
    and WPC's Winter Storm Severity Index */
@@ -802,11 +812,12 @@ function buildFeatures(){
 
 async function loadStationList(){
   try {
-    const [r, x] = await Promise.all([fetch(STATIONS, {cache:'no-cache'}), fetch(EXTRAS, {cache:'no-cache'}).catch(() => null)]);
+    const [r, x, pop] = await Promise.all([fetch(STATIONS, {cache:'no-cache'}), fetch(EXTRAS, {cache:'no-cache'}).catch(() => null), fetch(POPULAR, {cache:'no-cache'}).catch(() => null)]);
     if (!r.ok) return;
     const raw = await r.json();
     const extras = x && x.ok ? await x.json().catch(() => ({})) : {};
     marketZone = extras.tz || {};
+    if (pop && pop.ok) popular = await pop.json().catch(() => null);
     for (const st of (raw.stations || [])){
       const name = st.dma, call = String(st.base_callsign || st.callsign || '').toUpperCase();
       if (!name || !call) continue;
@@ -1893,6 +1904,17 @@ function ago(iso){
 }
 const safeUrl = u => /^https?:\/\//i.test(u || '') ? u : '';
 
+/* ---------- Most popular ---------- */
+let popular = null;
+function popularHTML(name){
+  if (!popular) return '';
+  const tv = popular.tv?.[name], yt = popular.youtube?.[name];
+  const from = (text, url) => safeUrl(url) ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(text)}</a>` : esc(text);
+  return `<h3>Most popular</h3><dl class="pop">
+    <dt>On TV</dt><dd>${tv ? `<b>${esc(tv.call)}</b>${tv.kind === 'own' ? ' <span class="claim">own claim</span>' : ''}<p>${esc(tv.text)}</p><p class="src">${esc(tv.when[0].toUpperCase() + tv.when.slice(1))}. ${from(tv.src, tv.url)}</p>` : '<span class="none">No public ratings found</span>'}</dd>
+    <dt>YouTube</dt><dd>${yt ? `<b>${esc(yt)}</b><p class="src">Most views gained, ${esc(popular.youtube_month)}. ${from('PiZetta Media estimate', popular.youtube_source)}</p>` : '<span class="none">Not enough views to rank</span>'}</dd></dl>`;
+}
+
 /* ---------- Newscast schedule ---------- */
 let marketZone = {};   // market name to time zone
 const NET_NAMES = {TEL:'Telemundo', UNI:'Univision', IND:'Independent'};
@@ -2070,7 +2092,7 @@ function renderPanel(id){
   $('pbody').innerHTML = `
     <h2>${esc(displayName(m.name))}</h2>
     <p class="meta">${esc(metaBits.join(', '))}</p>
-    ${linksFirst ? watchHTML(m.name).replace('<h3>', '<h3 style="margin-top:0">') + scheduleHTML(m.name) + '<div style="height:20px"></div>' : ''}
+    ${linksFirst ? watchHTML(m.name).replace('<h3>', '<h3 style="margin-top:0">') + popularHTML(m.name) + scheduleHTML(m.name) + '<div style="height:20px"></div>' : ''}
     ${mode === 'counties' ? '' : radarsHTML(m)}
     ${picked && mode !== 'counties' ? `<p class="picked-note">You clicked ${esc(pickedName)}${countyVisible(picked).length ? `, under ${countyVisible(picked).length} ${countyVisible(picked).length === 1 ? 'alert' : 'alerts'}` : ', no alerts there at the levels shown'}.</p>` : ''}
     ${spcHTML(id)}
@@ -2079,7 +2101,7 @@ function renderPanel(id){
     <h3>Active alerts</h3>
     ${warnings}
     ${hidden}
-    ${mode === 'counties' || linksFirst ? '' : watchHTML(m.name) + scheduleHTML(m.name)}`;
+    ${mode === 'counties' || linksFirst ? '' : watchHTML(m.name) + popularHTML(m.name) + scheduleHTML(m.name)}`;
   for (const d of $('pbody').querySelectorAll('.sch[data-call]')) if (openSched.has(d.dataset.call)) d.open = true;
   for (const b of $('pbody').querySelectorAll('.radar[data-pid]')){
     const old = looping.get(b.dataset.pid);
