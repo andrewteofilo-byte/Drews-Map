@@ -150,6 +150,26 @@ pre.mdtext{white-space:pre-wrap;font-size:12.5px;line-height:1.4;background:var(
 .watch{display:inline-block;background:transparent;border:1px solid var(--panel-edge);color:var(--text);border-radius:4px;padding:6px 10px;font:600 15px/1 var(--cond);text-decoration:none}
 .watch:hover{border-color:var(--text)}
 .watch .net{color:var(--muted);font-weight:500}
+/* Newscast schedule */
+.schnow{font-size:13.5px;color:var(--muted);margin:-4px 0 6px}
+.sch{border-bottom:1px solid var(--panel-edge)}
+.sch summary,.sch .row{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:baseline;padding:9px 2px;cursor:pointer;list-style:none}
+.sch summary::-webkit-details-marker{display:none}
+.sch summary::before{content:none}
+.sch .st{font:600 16px/1.2 var(--cond)}
+.sch .st::before{content:"\25B8";display:inline-block;width:15px;color:var(--muted)}
+.sch[open] .st::before{content:"\25BE"}
+.sch .row{cursor:default}
+.sch.flat .st::before{content:""}
+.sch .st .net{color:var(--muted);font-weight:500}
+.sch .now{text-align:right;font-size:13.5px;color:var(--muted)}
+.sch .now.on{color:#5fd39a;font-weight:600}
+.sch table{width:100%;border-collapse:collapse;font-size:13.5px;margin:0 0 10px;font-variant-numeric:tabular-nums}
+.sch th{font-weight:500;color:var(--muted);text-align:left;padding:2px 6px 4px 15px}
+.sch td{padding:4px 6px 4px 15px;border-top:1px solid var(--panel-edge);vertical-align:top}
+.sch tr.on td{color:#5fd39a;font-weight:600}
+.sch tr.past td{color:var(--muted)}
+.sch .src{font-size:12.5px;color:var(--muted);margin:0 0 10px 15px}
 .outlook{display:flex;gap:8px;align-items:center;font:600 15px/1 var(--cond);color:var(--muted)}
 .app-switch{display:inline-flex;border:1px solid #2f4a6e;border-radius:999px;overflow:hidden;background:#0b1626;font:600 14px/1 system-ui,-apple-system,"Segoe UI",sans-serif;white-space:nowrap}
 .app-switch a{padding:7px 13px;color:#9fb3cc;text-decoration:none}
@@ -346,6 +366,7 @@ const ALERTS_URL = 'https://api.weather.gov/alerts/active?status=actual';
 const REFRESH_MS = 120000;
 const SYD        = 'Australia/Sydney';
 const STATIONS   = 'data/station-markets.json';
+const EXTRAS     = 'data/newscast-extras.json';   // time zones, and newscast times missing from the station file
 const TOWNS      = 'data/towns.json';             // US places down to the smallest with a population figure (GeoNames 1,000+, plus smaller towns from Census figures joined to kelvins/US-Cities-Database coordinates); neighbourhoods left out so cities aren't counted twice: [name, state, population, lat, lon, county FIPS]
 /* Outlooks shaded under the warnings: SPC severe (SPC's own files first, NOAA's map server copy as backup)
    and WPC's Winter Storm Severity Index */
@@ -780,14 +801,22 @@ function buildFeatures(){
 
 async function loadStationList(){
   try {
-    const r = await fetch(STATIONS, {cache:'no-cache'});
+    const [r, x] = await Promise.all([fetch(STATIONS, {cache:'no-cache'}), fetch(EXTRAS, {cache:'no-cache'}).catch(() => null)]);
     if (!r.ok) return;
     const raw = await r.json();
+    const extras = x && x.ok ? await x.json().catch(() => ({})) : {};
+    marketZone = extras.tz || {};
     for (const st of (raw.stations || [])){
       const name = st.dma, call = String(st.base_callsign || st.callsign || '').toUpperCase();
       if (!name || !call) continue;
-      if (!marketInfo.has(name)) marketInfo.set(name, {rank: st.dma_rank ?? null, stations: []});
+      if (!marketInfo.has(name)) marketInfo.set(name, {rank: st.dma_rank ?? null, stations: [], sched: []});
       const mi = marketInfo.get(name);
+      // The schedule keeps subchannels apart, since they can carry different newscasts
+      const own = String(st.callsign || call).toUpperCase(), more = extras.stations?.[call];
+      const twin = mi.sched.find(x => x.call === own);
+      if (twin){ if (st.network && !twin.networks.includes(st.network)) twin.networks.push(st.network); }
+      else mi.sched.push({call: own, networks: st.network ? [st.network] : [], tier: st.tier || '',
+        wins: st.newscasts || more?.n || null, kind: st.newscasts ? 'verified' : more ? more.k : 'none', src: more?.from || ''});
       let row = mi.stations.find(x => x.call === call);
       if (!row){ row = {call, networks: [], tier: st.tier || '', url: st.feed?.url || '', note: st.feed?.note || ''}; mi.stations.push(row); }
       if (st.network && !row.networks.includes(st.network)) row.networks.push(st.network);
@@ -1862,6 +1891,57 @@ function ago(iso){
 }
 const safeUrl = u => /^https?:\/\//i.test(u || '') ? u : '';
 
+/* ---------- Newscast schedule ---------- */
+let marketZone = {};   // market name to time zone
+const NET_NAMES = {TEL:'Telemundo', UNI:'Univision', IND:'Independent'};
+// The market's own clock: weekday number, weekday name and hours into the day
+function localNow(tz, at){
+  const q = Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:tz,weekday:'short',hour:'numeric',minute:'numeric',hourCycle:'h23'}).formatToParts(at).map(x => [x.type, x.value]));
+  return {dow: ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(q.weekday), t: +q.hour + q.minute / 60};
+}
+/* Weekday times come from the station file. Weekends follow the usual pattern, worked out the
+   way Drew's Secret does it: later morning show, no midday or afternoon news, 6pm and late news stay. */
+function windowsOn(st, dow, month){
+  if (!st.wins || (dow > 0 && dow < 6)) return st.wins || [];
+  const sun = dow === 0, out = [], w = st.wins;
+  const am = w.find(x => x[0] < 9), eve = w.find(x => x[0] >= 17 && x[0] < 19), late = w.find(x => x[0] >= 21);
+  if (am){ const a = sun ? (am[0] < 6 ? 7 : Math.max(am[0] + 1.5, 7)) : (am[0] < 6 ? 6 : Math.max(am[0] + 1, 6)); out.push([a, Math.min(a + 2, 10), 'MORNING']); }
+  if (eve) out.push([18, 18.5, '6PM NEWS']);
+  if (late){ const nfl = sun && (month >= 8 || month === 0) && st.networks.some(n => /CBS|FOX|NBC/.test(n)); out.push([late[0], late[1], nfl ? 'LATE NEWS (football can delay it)' : 'LATE NEWS']); }
+  return out;
+}
+const clockText = h => { const m = Math.round(h * 60) % 1440, H = Math.floor(m / 60); return `${H % 12 || 12}:${String(m % 60).padStart(2, '0')} ${H < 12 ? 'AM' : 'PM'}`; };
+const newsName = s => s.split(' ').map((w, i) => /^(FOX|KTLA|WGN|KCAL|KRON4|KSBI|WCCB|7NEWS|PIX11)$/.test(w) ? (w === 'FOX' ? 'Fox' : w)
+  : /^\d/.test(w) || (i && /^(AT|IN|ON|AND|THE|NEWS)$/.test(w)) ? w.toLowerCase() : w === w.toUpperCase() ? w[0] + w.slice(1).toLowerCase() : w).join(' ');
+function inWords(h){ const m = Math.max(1, Math.round(h * 60)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} hr${m % 60 ? ` ${m % 60} min` : ''}`; }
+function scheduleHTML(name){
+  const mi = marketInfo.get(name), tz = marketZone[name];
+  if (!mi || !tz || !mi.sched.length) return '';
+  const now = Date.now(), {dow, t} = localNow(tz, now), month = new Date(now).getMonth(), weekend = dow === 0 || dow === 6;
+  const syd = h => sydDayFmt.format(new Date(Math.round((now + (h - t) * 3600e3) / 60000) * 60000));
+  const rank = st => (st.tier === 'big4' ? 0 : 10) + Math.min(...st.networks.map(n => NET_ORDER.indexOf(n)).filter(i => i >= 0), 9);
+  const rows = [...mi.sched].sort((a, b) => rank(a) - rank(b) || a.call.localeCompare(b.call)).map(st => {
+    const head = `<span class="st">${esc(st.call)} <span class="net">${esc(st.networks.map(n => NET_NAMES[n] || n).join('/'))}</span></span>`;
+    if (!st.wins || !st.wins.length) return `<div class="sch flat"><div class="row">${head}<span class="now">${st.wins ? 'No local news' : 'Times not known'}</span></div></div>`;
+    const wins = windowsOn(st, dow, month), on = wins.filter(w => t >= w[0] && t < w[1]);
+    // Back-to-back newscasts count as one stretch on air
+    let end = on.length ? Math.max(...on.map(w => w[1])) : 0;
+    for (const w of wins) if (on.length && w[0] <= end && w[1] > end) end = w[1];
+    let next = wins.filter(w => w[0] > t).sort((a, b) => a[0] - b[0])[0], add = 0;
+    if (!next){ next = windowsOn(st, (dow + 1) % 7, month).slice().sort((a, b) => a[0] - b[0])[0]; add = 24; }
+    const about = weekend || st.kind === 'usual' ? 'Usually ' : '';
+    const status = on.length ? `<span class="now on">${about ? 'Usually on' : 'On'} air until ${clockText(end)}</span>`
+      : next ? `<span class="now">${about ? 'Usually next' : 'Next'} ${clockText(next[0])}${add ? ' tomorrow' : ''}, in ${inWords(next[0] + add - t)}</span>` : '<span class="now"></span>';
+    const from = st.kind === 'usual' ? "Usual hours for this kind of station. This station's own times aren't confirmed."
+      : weekend ? "Weekend times are the usual pattern, worked out from the station's weekday times."
+      : st.kind === 'listed' ? `Weekday times from ${st.src}.` : 'Weekday times, checked in 2026.';
+    return `<details class="sch" data-call="${esc(st.call)}"><summary>${head}${status}</summary>
+      <table><thead><tr><th>Newscast</th><th>There</th><th>Sydney</th></tr></thead><tbody>${wins.map(w => `<tr class="${t >= w[0] && t < w[1] ? 'on' : t >= w[1] ? 'past' : ''}"><td>${esc(newsName(w[2]))}</td><td>${clockText(w[0])}</td><td>${esc(syd(w[0]))}</td></tr>`).join('')}</tbody></table>
+      <p class="src">${esc(from)}</p></details>`;
+  }).join('');
+  return `<h3>Newscast schedule</h3><p class="schnow">It's ${esc(marketTime(new Date(now).toISOString(), tz))} there. Tap a station for today's times.</p>${rows}`;
+}
+
 /* Live stream (or website) links for the market's stations, Big Four first */
 function watchStations(name){
   const mi = marketInfo.get(name);
@@ -1912,6 +1992,7 @@ function spcHTML(id){
     </div>`;
 }
 
+let schedFor = null;
 function renderPanel(id){
   const m = markets.get(id);
   if (!m) return;
@@ -1957,10 +2038,13 @@ function renderPanel(id){
   const linksFirst = mode !== 'counties' && list.some(a => (scoreById.get(a.p.id)?.score ?? 0) >= LINKS_SCORE);
   // A running loop survives the panel's regular redraws, unless its warning has been updated
   const looping = new Map([...$('pbody').querySelectorAll('.radar.looping')].map(b => [b.dataset.pid, [b, b.nextElementSibling]]));
+  // Stations opened in the schedule stay open through redraws of the same market
+  const openSched = new Set(schedFor === id ? [...$('pbody').querySelectorAll('.sch[open]')].map(d => d.dataset.call) : []);
+  schedFor = id;
   $('pbody').innerHTML = `
     <h2>${esc(displayName(m.name))}</h2>
     <p class="meta">${esc(metaBits.join(', '))}</p>
-    ${linksFirst ? watchHTML(m.name).replace('<h3>', '<h3 style="margin-top:0">') + '<div style="height:20px"></div>' : ''}
+    ${linksFirst ? watchHTML(m.name).replace('<h3>', '<h3 style="margin-top:0">') + scheduleHTML(m.name) + '<div style="height:20px"></div>' : ''}
     ${mode === 'counties' ? '' : radarsHTML(m)}
     ${picked && mode !== 'counties' ? `<p class="picked-note">You clicked ${esc(pickedName)}${countyVisible(picked).length ? `, under ${countyVisible(picked).length} ${countyVisible(picked).length === 1 ? 'alert' : 'alerts'}` : ', no alerts there at the levels shown'}.</p>` : ''}
     ${spcHTML(id)}
@@ -1969,7 +2053,8 @@ function renderPanel(id){
     <h3>Active alerts</h3>
     ${warnings}
     ${hidden}
-    ${mode === 'counties' || linksFirst ? '' : watchHTML(m.name)}`;
+    ${mode === 'counties' || linksFirst ? '' : watchHTML(m.name) + scheduleHTML(m.name)}`;
+  for (const d of $('pbody').querySelectorAll('.sch[data-call]')) if (openSched.has(d.dataset.call)) d.open = true;
   for (const b of $('pbody').querySelectorAll('.radar[data-pid]')){
     const old = looping.get(b.dataset.pid);
     if (!old) continue;
