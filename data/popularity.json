@@ -38,7 +38,7 @@
   "Philadelphia": {
    "call": "WPVI",
    "when": "November 2026",
-   "text": "Says it won every weekday news time.",
+   "text": "Says it won every weekday news time. In October, WCAU was reported first at 6am and 11pm.",
    "kind": "own",
    "src": "WPVI",
    "url": "https://abcotvpress.com/stations/wpvi-tv-philadelphia/releases/thanksgiving-day-parade-telecast-draws-big-audience-capping-another-november-ratings-sweep-for-the-station/"
@@ -893,19 +893,51 @@
   },
   "Milwaukee": {
    "call": "WISN",
-   "when": "November 2024",
-   "text": "Says it had the top four weekday newscasts.",
+   "when": "February 2025",
+   "text": "Says its 6pm news was the most watched weekday newscast. With ages 25 to 54, WITI was first at 10pm.",
    "kind": "own",
    "src": "WISN, citing Nielsen",
-   "url": "https://urbanmilwaukee.com/pressrelease/wisn-12-is-southeastern-wisconsins-local-news-leader-for-the-sixth-consecutive-november-sweeps/"
+   "url": "https://www.wisn.com/article/wisn-12-is-southeastern-wisconsins-news-leader-feb25/64022797"
   },
   "Des Moines-Ames": {
    "call": "KCCI",
-   "when": "May 2025",
-   "text": "First with ages 25 to 54 from 4:30am to 7am, and at 5pm and 6pm.",
-   "kind": "press",
-   "src": "Adweek",
-   "url": "https://www.adweek.com/tvspy/kcci-in-des-moines-tops-ratings-in-key-marketing-demo/"
+   "when": "November 2026",
+   "text": "Says more people watch it than any other local news, from morning to night.",
+   "kind": "own",
+   "src": "KCCI, reported by NewsBlues",
+   "url": "https://newsblues.com/2026/12/16/the-november-tv-ratings-are-in-and-these-local-stations-did-well/"
+  },
+  "Orlando-Daytona-Melbourne": {
+   "call": "WOFL",
+   "when": "November 2026",
+   "text": "Says it was first for morning and late news.",
+   "kind": "own",
+   "src": "WOFL, reported by NewsBlues",
+   "url": "https://newsblues.com/2026/12/16/the-november-tv-ratings-are-in-and-these-local-stations-did-well/"
+  },
+  "New York": {
+   "call": "WABC",
+   "when": "on its page in December 2026",
+   "text": "Its owner calls it the No. 1 station. No figures given.",
+   "kind": "own",
+   "src": "ABC Owned Stations",
+   "url": "https://abcotvpress.com/stations/wabc-tv-new-york/"
+  },
+  "Los Angeles": {
+   "call": "KABC",
+   "when": "on its page in December 2026",
+   "text": "Its owner calls it the No. 1 source for local news. No figures given.",
+   "kind": "own",
+   "src": "ABC Owned Stations",
+   "url": "https://abcotvpress.com/stations/kabc-tv-los-angeles/"
+  },
+  "Chicago": {
+   "call": "WLS",
+   "when": "on its page in December 2026",
+   "text": "Its owner calls it the most watched station and No. 1 for local news. No figures given.",
+   "kind": "own",
+   "src": "ABC Owned Stations",
+   "url": "https://abcotvpress.com/stations/wls-tv-chicago/"
   }
  },
  "second": {
