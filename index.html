@@ -169,6 +169,7 @@ pre.mdtext{white-space:pre-wrap;font-size:12.5px;line-height:1.4;background:var(
 .sch td{padding:4px 6px 4px 15px;border-top:1px solid var(--panel-edge);vertical-align:top}
 .sch tr.on td{color:#5fd39a;font-weight:600}
 .sch tr.past td{color:var(--muted)}
+.sch .egg td{color:#f5c65b}
 .sch .src{font-size:12.5px;color:var(--muted);margin:0 0 10px 15px}
 .outlook{display:flex;gap:8px;align-items:center;font:600 15px/1 var(--cond);color:var(--muted)}
 .app-switch{display:inline-flex;border:1px solid #2f4a6e;border-radius:999px;overflow:hidden;background:#0b1626;font:600 14px/1 system-ui,-apple-system,"Segoe UI",sans-serif;white-space:nowrap}
@@ -1922,6 +1923,20 @@ const clockText = h => { const m = Math.round(h * 60) % 1440, H = Math.floor(m /
 const newsName = s => s.split(' ').map((w, i) => /^(FOX|KTLA|WGN|KCAL|KRON4|KSBI|WCCB|7NEWS|PIX11)$/.test(w) ? (w === 'FOX' ? 'Fox' : w)
   : /^\d/.test(w) || (i && /^(AT|IN|ON|AND|THE|NEWS)$/.test(w)) ? w.toLowerCase() : w === w.toUpperCase() ? w[0] + w.slice(1).toLowerCase() : w).join(' ');
 function inWords(h){ const m = Math.max(1, Math.round(h * 60)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} hr${m % 60 ? ` ${m % 60} min` : ''}`; }
+/* Tap KFDX three times quickly */
+let eggOn = false, eggTaps = [];
+const eggHTML = dow => `<table class="egg"><tbody>${(weekendDay(dow)
+  ? [['E block', 'Resting until Monday'], ['Wall Street', 'Closed'], ['Pizza goodbye', 'Back Monday']]
+  : [['E block', 'As long as it feels like'], ['Wall Street', "You'll be told when it changes"], ['Pizza goodbye', 'Right at the end. Stay for it.']])
+  .map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</tbody></table>`;
+document.addEventListener('click', e => {
+  const row = e.target.closest?.('.sch[data-call="KFDX"] summary');
+  if (!row) return;
+  eggTaps = [...eggTaps.filter(x => Date.now() - x < 2500), Date.now()];
+  if (eggTaps.length < 3) return;
+  e.preventDefault(); eggTaps = []; eggOn = !eggOn;
+  row.parentElement.open = true; renderPanel(selected);
+});
 function scheduleHTML(name){
   const mi = marketInfo.get(name), tz = marketZone[name];
   if (!mi || !tz || !mi.sched.length) return '';
@@ -1948,7 +1963,7 @@ function scheduleHTML(name){
     if (dow === 0 && (month >= 8 || month === 0) && wins.some(w => w[0] >= 21) && st.networks.some(n => /CBS|FOX|NBC/.test(n))) from += ' Football can push the late news back.';
     return `<details class="sch" data-call="${esc(st.call)}"><summary>${head}${status}</summary>
       ${wins.length ? `<table><thead><tr><th>Newscast</th><th>There</th><th>Sydney</th></tr></thead><tbody>${wins.map(w => `<tr class="${t >= w[0] && t < w[1] ? 'on' : t >= w[1] ? 'past' : ''}"><td>${esc(newsName(w[2]))}</td><td>${clockText(w[0])}</td><td>${esc(syd(w[0]))}</td></tr>`).join('')}</tbody></table>` : `<p class="schnow">No local news on ${DAY_NAMES[dow]}s.</p>`}
-      <p class="src">${esc(from)}</p></details>`;
+      ${st.call === 'KFDX' && eggOn ? eggHTML(dow) : ''}<p class="src">${esc(from)}</p></details>`;
   }).join('');
   return `<h3>Newscast schedule</h3><p class="schnow">It's ${esc(marketTime(new Date(now).toISOString(), tz))} there. Tap a station for today's times.</p>${rows}`;
 }
