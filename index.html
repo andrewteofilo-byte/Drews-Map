@@ -368,6 +368,7 @@ footer{padding:5px 18px;font-size:12px;color:var(--muted);border-top:1px solid v
 
 <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+<script src="data/iem.js"></script>
 <script src="data/week.js" defer></script>
 <script>
 /* ---------- Settings ---------- */
@@ -1504,7 +1505,7 @@ async function loadScanTimes(prod){
   const have = scanTimes[prod];
   if (have && Date.now() - have.at < 120000) return have.map;
   try {
-    const r = await fetch(IEM_CURRENT + prod, {cache:'no-store'});
+    const r = await iemFetch(IEM_CURRENT + prod, {cache:'no-store'});
     const j = await r.json();
     const map = new Map((j.meta || []).map(x => [x.site, new Date(x.valid)]));
     scanTimes[prod] = {at: Date.now(), map};
@@ -1534,7 +1535,7 @@ function reportKind(t){
 }
 async function loadReports(){
   try {
-    const r = await fetch(LSR_URL, {cache:'no-store'});
+    const r = await iemFetch(LSR_URL, {cache:'no-store'});
     if (!r.ok) return;
     const gj = await r.json();
     const outlines = await loadCountyOutlines();
@@ -1662,7 +1663,7 @@ async function loopFrames(entry, centre, scans, mode){
   const site = nearestSite(centre, 'NEXRAD', 230);
   if (!site) return {label: '', site: null, list: []};
   const id3 = site.id.slice(1), prod = mode === 'vel' ? 'N0S' : 'N0B', iso = t => new Date(t).toISOString().slice(0, 16) + 'Z';
-  const r = await fetch(`${IEM_SCANS}&product=${prod}&radar=${id3}&start=${iso(since)}&end=${iso(Date.now() + 60000)}`, {cache: 'no-store'});
+  const r = await iemFetch(`${IEM_SCANS}&product=${prod}&radar=${id3}&start=${iso(since)}&end=${iso(Date.now() + 60000)}`, {cache: 'no-store'});
   if (!r.ok) throw new Error('HTTP ' + r.status);
   const list = ((await r.json()).scans || []).map(x => ({time: Date.parse(x.ts), maxZ: 11,
     template: `${IEM_STAMPED}/ridge::${id3}-${prod}-${x.ts.replace(/\D/g, '').slice(0, 12)}/{z}/{x}/{y}.png`})).filter(x => isFinite(x.time)).sort((a, b) => a.time - b.time);
@@ -2169,7 +2170,7 @@ function marketsIn(rings){
 async function loadMDs(){
   if (!showMD) return;
   try {
-    const r = await fetch(MD_URL, {cache:'no-store'});
+    const r = await iemFetch(MD_URL, {cache:'no-store'});
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const gj = await r.json();
     const now = Date.now();
@@ -2238,7 +2239,7 @@ async function renderMDPanel(num){
   $('pbody').innerHTML = body(mdText.get(m.pid));
   if (!mdText.has(m.pid) && m.pid){
     try {
-      const r = await fetch(MD_TEXT + encodeURIComponent(m.pid));
+      const r = await iemFetch(MD_TEXT + encodeURIComponent(m.pid));
       if (r.ok){ mdText.set(m.pid, (await r.text()).replace(/\r/g, '').replace(/^[\s\S]*?(Mesoscale Discussion)/i, '$1').replace(/\$\$[\s\S]*$/, '').trim()); }
     } catch(e){}
     if (selected === 'md:' + m.num) $('pbody').innerHTML = body(mdText.get(m.pid) || 'Couldn\'t load the text. Use the SPC link below.');
@@ -2458,7 +2459,7 @@ async function loadHistory(){
   let rows = [], failed = false;
   try {
     const iso = t => new Date(t).toISOString().slice(0, 19) + 'Z';
-    const r = await fetch(`${HISTORY_URL}?sts=${iso(a)}&ets=${iso(Math.min(b, Date.now()))}`);
+    const r = await iemFetch(`${HISTORY_URL}?sts=${iso(a)}&ets=${iso(Math.min(b, Date.now()))}`);
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const seen = new Set();
     for (const f of (await r.json()).features || []){

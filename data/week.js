@@ -19,7 +19,7 @@ const tornadoWeek = (() => {
     const old = saved(), now = Date.now();
     if (old && now - old.at < maxAge) return old.list;
     const from = old ? Math.max(old.at - OVERLAP, now - WEEK) : now - WEEK;
-    const r = await fetch(`${URL_}?sts=${iso(from)}&ets=${iso(now)}`);
+    const r = await iemFetch(`${URL_}?sts=${iso(from)}&ets=${iso(now)}`);
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const got = ((await r.json()).features || []).filter(f => {
       const p = f.properties || {}, t = Date.parse(p.issue);
